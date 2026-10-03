@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.app/schemas/events.schema.json",
+  "title": "GET /v1/events — per-user SSE stream",
+  "description": "SSE `event:` is the type below; `data:` is the JSON object. Events are hints: the client treats /v1/sync as the source of truth. Published by workers on Redis channel user:{userId}:events.",
+  "oneOf": [
+    { "$ref": "#/$defs/sync" },
+    { "$ref": "#/$defs/documentProgress" },
+    { "$ref": "#/$defs/researchProgress" },
+    { "$ref": "#/$defs/exportProgress" }
+  ],
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "sync": {
+      "type": "object", "required": ["type"], "additionalProperties": false,
+      "properties": { "type": { "const": "sync" } }
+    },
+    "documentProgress": {
+      "type": "object", "required": ["type", "documentId", "stage"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "document.progress" },
+        "documentId": { "$ref": "#/$defs/uuid" },
+        "stage": { "enum": ["upload", "read", "summarise"] },
+        "detail": { "enum": ["queued", "converting", "extracting", "ocr", "chunking", "summarising", "indexing"] },
+        "pagesDone": { "type": "integer", "minimum": 0 },
+        "pagesTotal": { "type": "integer", "minimum": 0 },
+        "etaSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "researchProgress": {
+      "type": "object", "required": ["type", "researchId", "status"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "research.progress" },
+        "researchId": { "$ref": "#/$defs/uuid" },
+        "status": { "enum": ["queued", "decomposing", "retrieving", "writing", "verifying", "complete", "failed", "cancelled"] },
+        "subQuestions": { "type": "array", "items": { "type": "string" }, "maxItems": 6 },
+        "passagesFound": { "type": "integer", "minimum": 0 },
+        "documentsUsed": { "type": "array", "items": { "type": "object", "required": ["id", "title"], "properties": { "id": { "$ref": "#/$defs/uuid" }, "title": { "type": "string" } } } },
+        "etaSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "exportProgress": {
+      "type": "object", "required": ["type", "exportId", "status"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "export.progress" },
+        "exportId": { "$ref": "#/$defs/uuid" },
+        "status": { "enum": ["queued", "running", "complete", "failed", "cancelled"] },
+        "phase": { "enum": ["metadata", "conversations", "originals", "finalising"] },
+        "filesDone": { "type": "integer" }, "filesTotal": { "type": "integer" },
+        "bytesDone": { "type": "integer" }, "bytesTotal": { "type": "integer" },
+        "etaSeconds": { "type": "integer" }
+      }
+    }
+  }
+}
