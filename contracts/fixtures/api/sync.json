@@ -1,0 +1,104 @@
+{
+ "documents": [
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000d1",
+   "title": "Lease Agreement — Flat 4B",
+   "titleSource": "filename",
+   "originalFilename": "Lease Agreement — Flat 4B.pdf",
+   "fileType": "pdf",
+   "mimeType": "application/pdf",
+   "sizeBytes": 1843200,
+   "sha256": "abababababababababababababababababababababababababababababababab",
+   "pageCount": 9,
+   "language": "en",
+   "status": "ready",
+   "stage": "done",
+   "failure": null,
+   "ocr": true,
+   "summary": null,
+   "keyPoints": [],
+   "docType": null,
+   "summaryStatus": "pending",
+   "indexStatus": "lexical",
+   "categoryIds": [
+    "0192a3b4-0000-7000-8000-0000000000c1"
+   ],
+   "tags": [],
+   "suggestion": {
+    "state": "none",
+    "categoryId": null,
+    "categoryName": null
+   },
+   "userEdited": {
+    "title": false,
+    "summary": false,
+    "keyPoints": false
+   },
+   "thumbnailVersion": 1,
+   "createdAt": "2026-10-03T09:52:00.000Z",
+   "updatedAt": "2026-10-03T09:53:10.000Z",
+   "readyAt": "2026-10-03T09:53:10.000Z",
+   "lastOpenedAt": null
+  },
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000d2",
+   "title": "Payslip — September 2026",
+   "titleSource": "filename",
+   "originalFilename": "Payslip — September 2026.pdf",
+   "fileType": "pdf",
+   "mimeType": "application/pdf",
+   "sizeBytes": 212000,
+   "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+   "pageCount": null,
+   "language": null,
+   "status": "failed",
+   "stage": "read",
+   "failure": {
+    "stage": "read",
+    "code": "PDF_ENCRYPTED"
+   },
+   "ocr": false,
+   "summary": null,
+   "keyPoints": [],
+   "docType": null,
+   "summaryStatus": "pending",
+   "indexStatus": "pending",
+   "categoryIds": [],
+   "tags": [],
+   "suggestion": {
+    "state": "none",
+    "categoryId": null,
+    "categoryName": null
+   },
+   "userEdited": {
+    "title": false,
+    "summary": false,
+    "keyPoints": false
+   },
+   "thumbnailVersion": null,
+   "createdAt": "2026-10-03T09:52:00.000Z",
+   "updatedAt": "2026-10-03T09:53:10.000Z",
+   "readyAt": null,
+   "lastOpenedAt": null
+  }
+ ],
+ "categories": [
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000c1",
+   "name": "Finance",
+   "colorKey": "finance",
+   "iconKey": "wallet",
+   "parentId": null,
+   "sortOrder": 1,
+   "documentCount": 1
+  }
+ ],
+ "tombstones": [
+  {
+   "entity": "document",
+   "id": "0192a3b4-0000-7000-8000-0000000000d9"
+  }
+ ],
+ "nextCursor": "eyJ4IjoiMTIzIiwidCI6MTc1OTQ4MzEyMDAwMH0",
+ "hasMore": false
+}

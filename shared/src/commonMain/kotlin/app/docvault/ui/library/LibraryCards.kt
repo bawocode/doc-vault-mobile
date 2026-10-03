@@ -1,0 +1,163 @@
+package app.docvault.ui.library
+
+import app.docvault.data.documents.CategoryDto
+import app.docvault.data.documents.DocumentDto
+import app.docvault.data.documents.DocumentProgress
+import app.docvault.data.documents.PendingUpload
+import app.docvault.data.documents.UploadProgress
+import app.docvault.data.documents.UploadState
+import app.docvault.platform.formatShortDate
+import kotlin.math.roundToInt
+
+/** The four named stages of the stepper (DS-3). */
+enum class Step { Upload, Read, Summarise, Ready }
+
+/** What a card shows. Status drives the variant (DS-4). */
+sealed interface CardModel {
+    val id: String
+    val title: String
+    val fileType: String
+    val thumbnailVersion: Int?
+    val hasLocalThumb: Boolean
+
+    data class Uploading(
+        override val id: String,
+        override val title: String,
+        override val fileType: String,
+        override val hasLocalThumb: Boolean,
+        val meta: String,
+        val paused: Boolean,
+        val waitingForNetwork: Boolean,
+        val failure: LibraryCopy.Failure?,
+        val fraction: Float,
+    ) : CardModel {
+        override val thumbnailVersion: Int? = null
+    }
+
+    data class Processing(
+        override val id: String,
+        override val title: String,
+        override val fileType: String,
+        override val thumbnailVersion: Int?,
+        override val hasLocalThumb: Boolean,
+        val meta: String,
+        val step: Step,
+    ) : CardModel
+
+    data class Failed(
+        override val id: String,
+        override val title: String,
+        override val fileType: String,
+        override val thumbnailVersion: Int?,
+        override val hasLocalThumb: Boolean,
+        val failure: LibraryCopy.Failure,
+    ) : CardModel
+
+    data class Ready(
+        override val id: String,
+        override val title: String,
+        override val fileType: String,
+        override val thumbnailVersion: Int?,
+        override val hasLocalThumb: Boolean,
+        val meta: String,
+        val category: String?,
+        val scanned: Boolean,
+        val fileOnly: Boolean,
+        val summary: String?,
+    ) : CardModel
+}
+
+/** Screen-reader sentence for a whole card (DS-4): "Employment Contract, PDF, 18 pages, Work, ready." */
+fun CardModel.spokenSummary(): String = buildString {
+    append(title).append(", ").append(LibraryCopy.kindName(fileType))
+    when (val c = this@spokenSummary) {
+        is CardModel.Uploading -> append(", ").append(
+            when {
+                c.failure != null -> "upload failed. ${c.failure.headline}"
+                c.paused -> "upload paused"
+                else -> "uploading, ${(c.fraction * 100).roundToInt()} percent"
+            },
+        )
+        is CardModel.Processing -> append(", ").append(c.meta.substringAfterLast(" · ").lowercase())
+        is CardModel.Failed -> append(", failed. ").append(c.failure.headline)
+        is CardModel.Ready -> {
+            c.meta.split(" · ").drop(1).forEach { append(", ").append(it) }
+            c.category?.let { append(", ").append(it) }
+            append(", ready")
+            if (c.scanned) append(", scanned")
+            c.summary?.let { append(". Summary: ").append(it) }
+        }
+    }
+    append('.')
+}
+
+/** Builds the feed: local uploads that haven't reached the server first, then the synced library. */
+fun buildCards(
+    docs: List<DocumentDto>,
+    uploads: List<PendingUpload>,
+    uploadProgress: Map<String, UploadProgress>,
+    live: Map<String, DocumentProgress>,
+    categories: List<CategoryDto>,
+): List<CardModel> {
+    val serverIds = docs.mapTo(HashSet()) { it.id }
+    val byId = categories.associateBy { it.id }
+    val local = uploads.filter { it.documentId !in serverIds }.sortedByDescending { it.createdAt }.map { u ->
+        val p = uploadProgress[u.documentId]
+        val sent = p?.bytesSent ?: (u.partsDone.size * (u.partSize ?: 0L)).coerceAtMost(u.sizeBytes)
+        val fraction = if (u.sizeBytes > 0) (sent.toFloat() / u.sizeBytes).coerceIn(0f, 1f) else 0f
+        val failure = if (u.state == UploadState.Failed) LibraryCopy.failure("upload", u.errorCode ?: "") else null
+        val status = when {
+            u.state == UploadState.Paused -> "Paused at ${(fraction * 100).roundToInt()} %"
+            else -> "Uploading ${(fraction * 100).roundToInt()} %"
+        }
+        CardModel.Uploading(
+            id = u.documentId,
+            title = u.title,
+            fileType = u.fileType,
+            hasLocalThumb = u.thumbPath != null,
+            meta = "${LibraryCopy.kindName(u.fileType)} · ${LibraryCopy.size(u.sizeBytes)} · $status",
+            paused = u.state == UploadState.Paused,
+            waitingForNetwork = p?.waitingForNetwork == true && u.state == UploadState.Uploading,
+            failure = failure,
+            fraction = fraction,
+        )
+    }
+    val localIds = uploads.mapTo(HashSet()) { it.documentId }
+    return local + docs.map { d -> d.toCard(byId, live[d.id], hasLocalThumb = d.id in localIds) }
+}
+
+private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: DocumentProgress?, hasLocalThumb: Boolean): CardModel {
+    val kind = LibraryCopy.kindName(fileType)
+    val pagesOrSize = pageCount?.let(LibraryCopy::pages) ?: LibraryCopy.size(sizeBytes)
+    return when (status) {
+        "failed" -> CardModel.Failed(
+            id, title, fileType, thumbnailVersion, hasLocalThumb,
+            LibraryCopy.failure(failure?.stage ?: "read", failure?.code ?: ""),
+        )
+        "processing", "uploading" -> {
+            val step = when (stage) {
+                "upload" -> Step.Upload
+                "read" -> Step.Read
+                else -> Step.Summarise
+            }
+            val detail = when (step) {
+                Step.Read -> LibraryCopy.progressDetail(live?.detail, ocr)
+                Step.Summarise -> "Summarising"
+                else -> "Finishing the upload"
+            }
+            CardModel.Processing(id, title, fileType, thumbnailVersion, hasLocalThumb, "$kind · $pagesOrSize · $detail", step)
+        }
+        else -> {
+            val names = categoryIds.mapNotNull { categories[it]?.name }
+            val category = names.firstOrNull()?.let { if (names.size > 1) "$it +${names.size - 1}" else it }
+            CardModel.Ready(
+                id, title, fileType, thumbnailVersion, hasLocalThumb,
+                meta = "$kind · $pagesOrSize · ${formatShortDate(createdAt)}",
+                category = category,
+                scanned = ocr,
+                fileOnly = indexStatus == "not_applicable",
+                summary = summary,
+            )
+        }
+    }
+}

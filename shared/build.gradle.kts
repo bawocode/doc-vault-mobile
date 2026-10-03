@@ -59,6 +59,7 @@ kotlin {
             implementation(libs.ktor.client.auth)
             implementation(libs.sqldelight.runtime)
             implementation(libs.sqldelight.coroutines)
+            implementation(libs.sqldelight.async)
             // One SQLite everywhere: androidx bundled SQLite (FTS5, ADR-0011) via the SQLDelight bridge.
             implementation(libs.sqldelight.androidx.driver)
             implementation(libs.androidx.sqlite.bundled)

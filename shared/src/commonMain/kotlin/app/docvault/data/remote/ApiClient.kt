@@ -12,6 +12,7 @@ import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -48,6 +49,7 @@ fun createHttpClient(baseUrl: String, engine: HttpClientEngine? = null, session:
             connectTimeoutMillis = 10_000
             requestTimeoutMillis = 30_000
         }
+        install(SSE)
         defaultRequest { url(baseUrl) }
         if (session != null) {
             install(Auth) {
@@ -80,6 +82,19 @@ fun createHttpClient(baseUrl: String, engine: HttpClientEngine? = null, session:
                     }
                 }
             }
+        }
+    }
+    return if (engine != null) HttpClient(engine, config) else HttpClient(config)
+}
+
+/** For presigned S3 URLs: absolute URLs, no auth plugin, long timeouts for 5 MiB parts on slow networks. */
+fun createTransferClient(engine: HttpClientEngine? = null): HttpClient {
+    val config: HttpClientConfig<*>.() -> Unit = {
+        expectSuccess = false
+        install(HttpTimeout) {
+            connectTimeoutMillis = 15_000
+            requestTimeoutMillis = 120_000
+            socketTimeoutMillis = 60_000
         }
     }
     return if (engine != null) HttpClient(engine, config) else HttpClient(config)

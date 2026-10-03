@@ -6,5 +6,11 @@
   "category.json": "CategoryDto",
   "error-code-invalid.json": "#error",
   "error-rate-limited.json": "#error",
-  "error-validation.json": "#error"
+  "error-validation.json": "#error",
+  "sync.json": "SyncResponseDto",
+  "upload-initiate.json": "InitiateUploadResponseDto",
+  "upload-duplicate.json": "InitiateUploadResponseDto",
+  "upload-status.json": "UploadStatusDto",
+  "upload-complete.json": "CompleteUploadResponseDto",
+  "document-detail.json": "DocumentDetailDto"
 }

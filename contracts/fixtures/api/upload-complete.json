@@ -1,0 +1,42 @@
+{
+ "document": {
+  "id": "0192a3b4-0000-7000-8000-0000000000d3",
+  "title": "Lease Agreement — Flat 4B",
+  "titleSource": "filename",
+  "originalFilename": "Lease Agreement — Flat 4B.pdf",
+  "fileType": "pdf",
+  "mimeType": "application/pdf",
+  "sizeBytes": 1843200,
+  "sha256": "abababababababababababababababababababababababababababababababab",
+  "pageCount": 2,
+  "language": null,
+  "status": "processing",
+  "stage": "read",
+  "failure": null,
+  "ocr": false,
+  "summary": null,
+  "keyPoints": [],
+  "docType": null,
+  "summaryStatus": "pending",
+  "indexStatus": "pending",
+  "categoryIds": [
+   "0192a3b4-0000-7000-8000-0000000000c1"
+  ],
+  "tags": [],
+  "suggestion": {
+   "state": "none",
+   "categoryId": null,
+   "categoryName": null
+  },
+  "userEdited": {
+   "title": false,
+   "summary": false,
+   "keyPoints": false
+  },
+  "thumbnailVersion": null,
+  "createdAt": "2026-10-03T09:52:00.000Z",
+  "updatedAt": "2026-10-03T09:53:10.000Z",
+  "readyAt": null,
+  "lastOpenedAt": null
+ }
+}

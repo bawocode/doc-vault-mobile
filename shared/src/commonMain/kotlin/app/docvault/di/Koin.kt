@@ -4,12 +4,25 @@ import app.docvault.data.auth.AuthApi
 import app.docvault.data.auth.AuthRepository
 import app.docvault.data.auth.SessionStore
 import app.docvault.data.db.LocalData
+import app.docvault.data.documents.DocumentsApi
+import app.docvault.data.documents.EventsClient
+import app.docvault.data.documents.LibraryController
+import app.docvault.data.documents.LibraryStore
+import app.docvault.data.documents.ProgressTracker
+import app.docvault.data.documents.SqlLibraryStore
+import app.docvault.data.documents.SyncEngine
+import app.docvault.data.documents.Thumbnails
+import app.docvault.data.documents.UploadQueue
+import app.docvault.data.remote.createTransferClient
+import org.koin.core.qualifier.named
 import app.docvault.data.db.SqlLocalData
 import app.docvault.data.db.createDatabase
 import app.docvault.data.remote.HealthApi
 import app.docvault.data.remote.SessionHooks
 import app.docvault.data.remote.createHttpClient
 import app.docvault.ui.auth.CodeViewModel
+import app.docvault.ui.library.AddPickerViewModel
+import app.docvault.ui.library.LibraryViewModel
 import app.docvault.ui.auth.SignInViewModel
 import app.docvault.ui.screens.DiagnosticsViewModel
 import io.ktor.client.plugins.auth.providers.BearerTokens
@@ -23,7 +36,8 @@ data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersio
 fun appModule(config: AppConfig) = module {
     single { config }
     single { createDatabase(get()) }
-    single<LocalData> { SqlLocalData(get()) }
+    single<LocalData> { SqlLocalData(get()) { get<LibraryController>().wipe() } }
+    single<LibraryStore> { SqlLibraryStore(get()) }
     single { SessionStore(get()) }
     single {
         val sessions: SessionStore = get()
@@ -36,12 +50,23 @@ fun appModule(config: AppConfig) = module {
             },
         )
     }
+    // Presigned S3 transfers: no base URL and, crucially, no bearer token (S3 rejects double auth).
+    single(named("transfer")) { createTransferClient() }
     single { AuthApi(get()) }
+    single { DocumentsApi(get(), get(named("transfer"))) }
+    single { SyncEngine(get(), get()) }
+    single { UploadQueue(get(), get(), get()) }
+    single { ProgressTracker() }
+    single { EventsClient(get(), get()) }
+    single { Thumbnails(get(), get()) }
+    single { LibraryController(get(), get(), get(), get(), get(), get(), get(), get()) }
     single { HealthApi(get()) }
     single { AuthRepository(api = { get() }, sessions = get(), local = get(), appVersion = config.appVersion) }
     viewModelOf(::DiagnosticsViewModel)
     viewModelOf(::SignInViewModel)
     viewModelOf(::CodeViewModel)
+    viewModelOf(::LibraryViewModel)
+    viewModelOf(::AddPickerViewModel)
 }
 
 /** Called once from Application.onCreate (Android) and the iOS App initialiser. */

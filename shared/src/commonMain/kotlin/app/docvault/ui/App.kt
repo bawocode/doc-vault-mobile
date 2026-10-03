@@ -16,6 +16,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.docvault.data.auth.AuthRepository
 import app.docvault.data.auth.AuthState
 import app.docvault.ui.auth.AuthFlow
+import app.docvault.data.documents.LibraryController
+import app.docvault.ui.library.LibraryScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.docvault.ui.screens.SignOutRow
 import org.koin.compose.koinInject
 import app.docvault.ui.components.AdaptiveNavigationBar
@@ -53,6 +59,12 @@ fun App() {
 
 @Composable
 private fun MainShell() {
+    // Sync, live events and uploads run while the app is visible (foreground uploads, Stage 2).
+    val library = koinInject<LibraryController>()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { library.runForeground() }
+    }
     Box(Modifier) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
@@ -72,9 +84,7 @@ private fun MainShell() {
             },
         ) { padding ->
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
-                composable<LibraryRoute> {
-                    PlaceholderScreen("Library", DvIcons.Library, "Your documents will appear here.")
-                }
+                composable<LibraryRoute> { LibraryScreen() }
                 composable<CategoriesRoute> {
                     PlaceholderScreen("Categories", DvIcons.Categories, "Organise documents into categories.")
                 }

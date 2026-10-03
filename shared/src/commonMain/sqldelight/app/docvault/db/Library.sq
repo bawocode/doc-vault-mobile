@@ -1,0 +1,117 @@
+-- Local mirror of the library (ADR-0008). The server is the source of truth; /v1/sync fills these.
+-- `json` is the full DocumentDto so additive API fields need no local migration.
+CREATE TABLE document (
+  id TEXT NOT NULL PRIMARY KEY,
+  sha256 TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  json TEXT NOT NULL
+);
+
+CREATE INDEX document_feed ON document(created_at DESC);
+CREATE INDEX document_sha ON document(sha256);
+
+upsertDocument:
+INSERT OR REPLACE INTO document (id, sha256, status, created_at, json) VALUES (?, ?, ?, ?, ?);
+
+deleteDocument:
+DELETE FROM document WHERE id = ?;
+
+feed:
+SELECT json FROM document WHERE status <> 'deleting' ORDER BY created_at DESC, id DESC;
+
+documentById:
+SELECT json FROM document WHERE id = ?;
+
+documentBySha:
+SELECT id, created_at FROM document WHERE sha256 = ? AND status <> 'deleting' LIMIT 1;
+
+clearDocuments:
+DELETE FROM document;
+
+CREATE TABLE category (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color_key TEXT NOT NULL,
+  icon_key TEXT NOT NULL,
+  parent_id TEXT,
+  sort_order INTEGER NOT NULL,
+  document_count INTEGER NOT NULL
+);
+
+upsertCategory:
+INSERT OR REPLACE INTO category (id, name, color_key, icon_key, parent_id, sort_order, document_count)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+deleteCategory:
+DELETE FROM category WHERE id = ?;
+
+categories:
+SELECT * FROM category ORDER BY sort_order, name;
+
+clearCategories:
+DELETE FROM category;
+
+-- One row: the opaque /v1/sync cursor (null = next sync is a full sync).
+CREATE TABLE sync_state (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  cursor TEXT
+);
+
+syncCursor:
+SELECT cursor FROM sync_state WHERE id = 1;
+
+saveSyncCursor:
+INSERT OR REPLACE INTO sync_state (id, cursor) VALUES (1, ?);
+
+clearSyncState:
+DELETE FROM sync_state;
+
+-- Files picked on this phone and not yet completed on the server (data-flows §1). The staged copy
+-- lives in app storage so an upload survives the source app revoking access or the app being killed.
+CREATE TABLE upload (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  staged_path TEXT NOT NULL,
+  thumb_path TEXT,
+  filename TEXT NOT NULL,
+  title TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  file_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  page_count INTEGER,
+  category_ids TEXT NOT NULL,
+  upload_id TEXT,
+  part_size INTEGER,
+  part_count INTEGER,
+  parts_done TEXT NOT NULL,
+  state TEXT NOT NULL,
+  error_code TEXT,
+  created_at INTEGER NOT NULL
+);
+
+insertUpload:
+INSERT OR REPLACE INTO upload (document_id, staged_path, thumb_path, filename, title, mime_type, file_type,
+  size_bytes, sha256, page_count, category_ids, upload_id, part_size, part_count, parts_done, state, error_code, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, '', 'queued', NULL, ?);
+
+uploads:
+SELECT * FROM upload ORDER BY created_at, document_id;
+
+uploadById:
+SELECT * FROM upload WHERE document_id = ?;
+
+setUploadSession:
+UPDATE upload SET upload_id = ?, part_size = ?, part_count = ? WHERE document_id = ?;
+
+setUploadParts:
+UPDATE upload SET parts_done = ? WHERE document_id = ?;
+
+setUploadState:
+UPDATE upload SET state = ?, error_code = ? WHERE document_id = ?;
+
+deleteUpload:
+DELETE FROM upload WHERE document_id = ?;
+
+clearUploads:
+DELETE FROM upload;

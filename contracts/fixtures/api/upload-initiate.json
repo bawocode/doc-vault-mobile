@@ -1,0 +1,19 @@
+{
+ "status": "upload",
+ "documentId": "0192a3b4-0000-7000-8000-0000000000d3",
+ "uploadId": "0192a3b4-0000-7000-8000-0000000000e1",
+ "partSize": 5242880,
+ "partCount": 2,
+ "parts": [
+  {
+   "partNumber": 1,
+   "url": "https://s3.example/u/x/d/y/original?partNumber=1&uploadId=abc&X-Amz-Signature=f00",
+   "expiresAt": "2026-10-03T10:07:00.000Z"
+  },
+  {
+   "partNumber": 2,
+   "url": "https://s3.example/u/x/d/y/original?partNumber=2&uploadId=abc&X-Amz-Signature=f01",
+   "expiresAt": "2026-10-03T10:07:00.000Z"
+  }
+ ]
+}

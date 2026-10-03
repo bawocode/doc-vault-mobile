@@ -39,6 +39,16 @@ object DvIcons {
         moveTo(14f, 3f); lineTo(14f, 7f); lineTo(18f, 7f)
         moveTo(10f, 12f); lineTo(15f, 12f); moveTo(10f, 16f); lineTo(15f, 16f)
     }
+    val Add = icon("Add", filled = false) { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
+    val Close = icon("Close", filled = false) { moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f) }
+    val Check = icon("Check", filled = false) { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) }
+    val Folder = icon("Folder", filled = false) {
+        moveTo(3f, 6f); lineTo(9f, 6f); lineTo(11f, 8f); lineTo(21f, 8f); lineTo(21f, 19f); lineTo(3f, 19f); close()
+    }
+    val Trash = icon("Trash", filled = false) {
+        moveTo(4f, 7f); lineTo(20f, 7f); moveTo(9f, 7f); lineTo(9f, 4f); lineTo(15f, 4f); lineTo(15f, 7f)
+        moveTo(6f, 7f); lineTo(7f, 20f); lineTo(17f, 20f); lineTo(18f, 7f)
+    }
 }
 
 // Circle with "!" (alert) or "i" (info).

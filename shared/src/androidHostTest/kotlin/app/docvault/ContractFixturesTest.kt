@@ -2,6 +2,11 @@ package app.docvault
 
 import app.docvault.data.auth.MeDto
 import app.docvault.data.auth.SessionDto
+import app.docvault.data.documents.CompleteUploadResponseDto
+import app.docvault.data.documents.DocumentDetailDto
+import app.docvault.data.documents.InitiateUploadResponseDto
+import app.docvault.data.documents.SyncResponseDto
+import app.docvault.data.documents.UploadStatusDto
 import app.docvault.data.remote.ApiJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -42,6 +47,29 @@ class ContractFixturesTest {
             val error = ApiJson.parseToJsonElement(read(name)).jsonObject.getValue("error").jsonObject
             assertTrue(error.getValue("code").jsonPrimitive.content.matches(Regex("^[A-Z][A-Z0-9_]+$")), name)
         }
+    }
+
+    @Test fun syncPageDecodesEveryDocumentField() {
+        val page = strict.decodeFromString<SyncResponseDto>(read("sync.json"))
+        assertEquals(listOf("ready", "failed"), page.documents.map { it.status })
+        assertEquals("PDF_ENCRYPTED", page.documents[1].failure?.code)
+        assertEquals("document", page.tombstones.single().entity)
+        assertEquals("Finance", page.categories.single().name)
+    }
+
+    @Test fun uploadPayloadsDecode() {
+        val up = strict.decodeFromString<InitiateUploadResponseDto>(read("upload-initiate.json"))
+        assertEquals(listOf(1, 2), up.parts.map { it.partNumber })
+        val dup = strict.decodeFromString<InitiateUploadResponseDto>(read("upload-duplicate.json"))
+        assertEquals("duplicate", dup.status)
+        assertEquals(listOf(1), strict.decodeFromString<UploadStatusDto>(read("upload-status.json")).completedParts)
+        assertEquals("processing", strict.decodeFromString<CompleteUploadResponseDto>(read("upload-complete.json")).document.status)
+    }
+
+    @Test fun documentDetailDecodesTheFieldsTheSheetUses() {
+        // The detail sheet models only status + processing history; the rest arrives via sync.
+        val d = ApiJson.decodeFromString<DocumentDetailDto>(read("document-detail.json"))
+        assertEquals("PDF_ENCRYPTED", d.processing.single().errorCode)
     }
 
     @Test fun everyFixtureIsListedInTheIndex() {

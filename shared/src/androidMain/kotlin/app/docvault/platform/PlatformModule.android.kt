@@ -2,9 +2,11 @@ package app.docvault.platform
 
 import android.content.Context
 import app.docvault.data.db.DatabasePath
+import app.docvault.data.documents.LocalFiles
 import org.koin.dsl.module
 
 fun androidPlatformModule(context: Context) = module {
     single<SecureStore> { KeystoreSecureStore(context.applicationContext) }
+    single<LocalFiles> { AndroidLocalFiles(context.applicationContext) }
     single { DatabasePath { name -> context.applicationContext.getDatabasePath(name).absolutePath } }
 }

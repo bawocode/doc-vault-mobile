@@ -1,0 +1,252 @@
+package app.docvault.ui.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.docvault.data.documents.LibraryMessage
+import app.docvault.data.documents.Thumbnails
+import app.docvault.data.documents.UploadOutcome
+import app.docvault.platform.rememberDocumentPicker
+import app.docvault.ui.components.BannerTone
+import app.docvault.ui.components.ButtonVariant
+import app.docvault.ui.components.DvBanner
+import app.docvault.ui.components.DvButton
+import app.docvault.ui.icons.DvIcons
+import app.docvault.ui.theme.DocVaultTheme
+import app.docvault.ui.theme.DvRadius
+import app.docvault.ui.theme.DvSize
+import app.docvault.ui.theme.DvSpace
+import app.docvault.ui.theme.tabular
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Library (SCR-p17/p20): the live feed of cards, the Add flow, Select mode and delete. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryScreen() {
+    val vm = koinViewModel<LibraryViewModel>()
+    val picker = koinViewModel<AddPickerViewModel>()
+    val thumbnails = koinInject<Thumbnails>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val pickState by picker.state.collectAsStateWithLifecycle()
+    val categories by picker.categories.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var addSheet by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<List<CardModel>?>(null) }
+    var detailOf by remember { mutableStateOf<CardModel.Processing?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    val launchPicker = rememberDocumentPicker { picked -> if (picked.isNotEmpty()) picker.add(picked) }
+
+    LaunchedEffect(vm) {
+        vm.messages.collect { m ->
+            when (m) {
+                is LibraryMessage.Deleted -> snackbar.showSnackbar("\"${m.title}\" deleted")
+                is LibraryMessage.DeleteFailed -> snackbar.showSnackbar("Couldn't delete \"${m.title}\". Check your connection and try again.", duration = SnackbarDuration.Long)
+                is LibraryMessage.ActionFailed -> snackbar.showSnackbar("Couldn't update \"${m.title}\". Try again.")
+                is LibraryMessage.Upload -> when (val o = m.outcome) {
+                    is UploadOutcome.Duplicate -> snackbar.showSnackbar("\"${o.title}\" is already in your library")
+                    is UploadOutcome.Failed -> snackbar.showSnackbar("Couldn't upload \"${o.title}\"", duration = SnackbarDuration.Long)
+                }
+            }
+        }
+    }
+
+    val actions = CardActions(
+        onOpen = { card -> if (card is CardModel.Processing) detailOf = card },
+        onDelete = { card -> confirmDelete = listOf(card) },
+        onPause = vm::pause,
+        onResume = vm::resume,
+        onRetry = vm::retry,
+        onKeepFile = vm::keepFileOnly,
+    )
+    val c = DocVaultTheme.colors
+
+    ProvideThumbnails({ card -> thumbnails.load(card.id, card.thumbnailVersion) }) {
+        Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
+            Column(Modifier.fillMaxSize()) {
+                Header(state, onSelect = vm::startSelecting, onCancel = vm::stopSelecting, onDelete = {
+                    confirmDelete = state.cards.filter { it.id in state.selected }
+                })
+                if (state.offline) {
+                    DvBanner("You're offline.", "Browsing still works; uploads wait for a connection.", BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
+                }
+                PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = {
+                        refreshing = true
+                        scope.launch {
+                            runCatching { vm.refresh() }
+                            kotlinx.coroutines.delay(600)
+                            refreshing = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (state.loaded && state.cards.isEmpty()) {
+                        EmptyLibrary(onAdd = { addSheet = true })
+                    } else {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = DvSpace.pageInset, end = DvSpace.pageInset, top = DvSpace.s2, bottom = 96.dp),
+                            verticalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
+                        ) {
+                            items(state.cards, key = { it.id }) { card ->
+                                DocumentCard(card, actions, selecting = state.selecting, selected = card.id in state.selected, onToggle = vm::toggle)
+                            }
+                        }
+                    }
+                }
+            }
+            if (!state.selecting) {
+                FloatingActionButton(
+                    onClick = { addSheet = true },
+                    containerColor = c.brandPrimary,
+                    contentColor = c.textOnBrand,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(DvSpace.s5).size(DvSize.fab),
+                ) { Icon(DvIcons.Add, contentDescription = LibraryCopy.ADD) }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = DvSpace.s4))
+        }
+    }
+
+    if (addSheet) {
+        AddSheet(onDismiss = { addSheet = false }, onChooseFiles = {
+            addSheet = false
+            launchPicker()
+        })
+    }
+    if (pickState.items.isNotEmpty()) {
+        Dialog(onDismissRequest = picker::cancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            AddPickerScreen(
+                state = pickState,
+                categories = categories,
+                onAddMore = launchPicker,
+                onRemove = picker::remove,
+                onCategory = picker::chooseCategory,
+                onConfirm = {
+                    val uploads = pickState.uploads
+                    val links = pickState.links
+                    scope.launch {
+                        picker.confirm()
+                        val text = listOfNotNull(
+                            uploads.takeIf { it > 0 }?.let { "$it uploading" },
+                            links.takeIf { it > 0 }?.let { "$it linked" },
+                        ).joinToString(", ") + ". Keep browsing."
+                        snackbar.showSnackbar(text)
+                    }
+                },
+                onCancel = picker::cancel,
+            )
+        }
+    }
+    confirmDelete?.let { targets ->
+        DeleteDialog(targets, onCancel = { confirmDelete = null }, onConfirm = {
+            confirmDelete = null
+            vm.delete(targets.map { it.id })
+        })
+    }
+    detailOf?.let { card ->
+        ProcessingDetailSheet(card, load = vm::detail, onDismiss = { detailOf = null })
+    }
+}
+
+@Composable
+private fun Header(state: LibraryState, onSelect: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = DvSpace.pageInset, end = DvSpace.s2, top = DvSpace.s6, bottom = DvSpace.s2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (state.selecting) "${state.selected.size} selected" else LibraryCopy.TITLE,
+                style = DocVaultTheme.type.display,
+                color = c.textPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (!state.selecting && state.cards.isNotEmpty()) {
+                Text(LibraryCopy.count(state.cards.size), style = DocVaultTheme.type.meta.tabular(), color = c.textSecondary)
+            }
+        }
+        when {
+            state.selecting -> {
+                TextButton(onClick = onCancel) { Text(LibraryCopy.CANCEL, style = DocVaultTheme.type.section) }
+                TextButton(onClick = onDelete, enabled = state.selected.isNotEmpty()) {
+                    Text(LibraryCopy.DELETE, style = DocVaultTheme.type.section, color = if (state.selected.isNotEmpty()) c.statusError else c.textSecondary)
+                }
+            }
+            state.cards.isNotEmpty() -> TextButton(onClick = onSelect) { Text(LibraryCopy.SELECT, style = DocVaultTheme.type.section) }
+        }
+    }
+}
+
+@Composable
+private fun EmptyLibrary(onAdd: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = DvSpace.pageInset),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(56.dp).background(c.brandTint, RoundedCornerShape(DvRadius.md)), contentAlignment = Alignment.Center) {
+            Icon(DvIcons.Library, contentDescription = null, tint = c.brandPrimary, modifier = Modifier.size(DvSize.iconNav))
+        }
+        Text(LibraryCopy.EMPTY_TITLE, style = DocVaultTheme.type.section, color = c.textPrimary, modifier = Modifier.padding(top = DvSpace.s4))
+        Text(LibraryCopy.EMPTY_BODY, style = DocVaultTheme.type.body, color = c.textBody, modifier = Modifier.padding(top = DvSpace.s2))
+        DvButton(LibraryCopy.EMPTY_ACTION, onAdd, modifier = Modifier.padding(top = DvSpace.s5), fullWidth = false)
+    }
+}
+
+/** Destructive confirmation (DS-3): name the thing, list the consequences, Cancel is the safe default. */
+@Composable
+private fun DeleteDialog(targets: List<CardModel>, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    val c = DocVaultTheme.colors
+    val one = targets.singleOrNull()
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = c.bgSurface,
+        title = { Text(one?.let { LibraryCopy.deleteTitle(it.title) } ?: LibraryCopy.deleteManyTitle(targets.size), style = DocVaultTheme.type.section, color = c.textPrimary) },
+        text = { Text(if (one != null) LibraryCopy.DELETE_BODY else LibraryCopy.DELETE_MANY_BODY, style = DocVaultTheme.type.bodySmall, color = c.textBody) },
+        dismissButton = { DvButton(LibraryCopy.CANCEL, onCancel, variant = ButtonVariant.Secondary, fullWidth = false) },
+        confirmButton = { DvButton(LibraryCopy.DELETE, onConfirm, variant = ButtonVariant.Destructive, fullWidth = false) },
+    )
+}
+

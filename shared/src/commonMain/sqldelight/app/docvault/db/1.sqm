@@ -1,0 +1,46 @@
+-- v1 → v2 (Stage 2): library mirror, sync cursor and the upload queue. Mirrors Library.sq.
+CREATE TABLE document (
+  id TEXT NOT NULL PRIMARY KEY,
+  sha256 TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  json TEXT NOT NULL
+);
+CREATE INDEX document_feed ON document(created_at DESC);
+CREATE INDEX document_sha ON document(sha256);
+
+CREATE TABLE category (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color_key TEXT NOT NULL,
+  icon_key TEXT NOT NULL,
+  parent_id TEXT,
+  sort_order INTEGER NOT NULL,
+  document_count INTEGER NOT NULL
+);
+
+CREATE TABLE sync_state (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  cursor TEXT
+);
+
+CREATE TABLE upload (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  staged_path TEXT NOT NULL,
+  thumb_path TEXT,
+  filename TEXT NOT NULL,
+  title TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  file_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  page_count INTEGER,
+  category_ids TEXT NOT NULL,
+  upload_id TEXT,
+  part_size INTEGER,
+  part_count INTEGER,
+  parts_done TEXT NOT NULL,
+  state TEXT NOT NULL,
+  error_code TEXT,
+  created_at INTEGER NOT NULL
+);
