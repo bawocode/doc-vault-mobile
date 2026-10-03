@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [labeled, synchronize]
-    paths: ['apps/mobile/**', '.github/workflows/ios.yml']
+    paths: ['androidApp/**', 'shared/**', 'iosApp/**', 'gradle/**', '*.kts', 'contracts/**', '.github/workflows/ios.yml']
 permissions: { contents: read }
 concurrency: { group: ios-${{ github.ref }}, cancel-in-progress: true }
 
@@ -16,7 +16,6 @@ jobs:
   build-and-launch:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios')
     runs-on: macos-15
-    defaults: { run: { working-directory: apps/mobile } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -39,4 +38,4 @@ jobs:
           sleep 8
           xcrun simctl io "$UDID" screenshot ios-launch.png
       - uses: actions/upload-artifact@v7
-        with: { name: ios-launch-screenshot, path: apps/mobile/ios-launch.png, retention-days: 7 }
+        with: { name: ios-launch-screenshot, path: ios-launch.png, retention-days: 7 }

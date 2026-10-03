@@ -19,12 +19,13 @@ import kotlin.test.assertTrue
 
 /**
  * Contract test (api-contract.md §3): the app's DTOs decode the shared example payloads, which CI
- * validates against the server-generated openapi.json. Decoded strictly (unknown keys rejected) so a
+ * validates against the server-generated openapi.json. The files are vendored from the backend
+ * repo into `contracts/` (see contracts/README.md). Decoded strictly (unknown keys rejected) so a
  * field the server added but the app doesn't model is noticed here, while production decoding stays
  * lenient (ApiJson) for forward compatibility.
  */
 class ContractFixturesTest {
-    private val dir = File(System.getProperty("user.dir"), "../../../packages/contracts/fixtures/api").canonicalFile
+    private val dir = File(System.getProperty("user.dir"), "../contracts/fixtures/api").canonicalFile
     private val strict = Json { ignoreUnknownKeys = false; explicitNulls = false }
     private fun read(name: String) = File(dir, name).readText()
 
