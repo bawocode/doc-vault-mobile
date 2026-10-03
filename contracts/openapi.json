@@ -139,6 +139,199 @@
         ],
         "type": "object"
       },
+      "DocumentDetailDto": {
+        "properties": {
+          "categoryIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "docType": {
+            "nullable": true,
+            "type": "string"
+          },
+          "failure": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentFailureDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "fileType": {
+            "enum": [
+              "pdf",
+              "docx",
+              "other"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "indexStatus": {
+            "enum": [
+              "pending",
+              "lexical",
+              "done",
+              "lexical_degraded",
+              "not_applicable"
+            ],
+            "type": "string"
+          },
+          "keyPoints": {
+            "items": {
+              "$ref": "#/components/schemas/KeyPointDto"
+            },
+            "type": "array"
+          },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastOpenedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "ocr": {
+            "type": "boolean"
+          },
+          "originalFilename": {
+            "type": "string"
+          },
+          "pageCount": {
+            "nullable": true,
+            "type": "number"
+          },
+          "processing": {
+            "description": "Processing detail sheet (SCR-p44)",
+            "items": {
+              "$ref": "#/components/schemas/ProcessingStageDto"
+            },
+            "type": "array"
+          },
+          "readyAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Hex SHA-256 of the file; lets the app spot duplicates before uploading",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "stage": {
+            "enum": [
+              "upload",
+              "read",
+              "summarise",
+              "done"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "uploading",
+              "processing",
+              "ready",
+              "failed",
+              "deleting"
+            ],
+            "type": "string"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/SuggestionDto"
+          },
+          "summary": {
+            "nullable": true,
+            "type": "string"
+          },
+          "summaryStatus": {
+            "enum": [
+              "pending",
+              "done",
+              "failed_retrying",
+              "not_applicable"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentTagDto"
+            },
+            "type": "array"
+          },
+          "thumbnailVersion": {
+            "description": "Bumps when thumbnails change; null until generated",
+            "nullable": true,
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "titleSource": {
+            "enum": [
+              "filename",
+              "ai",
+              "user"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userEdited": {
+            "$ref": "#/components/schemas/UserEditedDto"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "titleSource",
+          "originalFilename",
+          "fileType",
+          "mimeType",
+          "sizeBytes",
+          "sha256",
+          "pageCount",
+          "language",
+          "status",
+          "stage",
+          "failure",
+          "ocr",
+          "summary",
+          "keyPoints",
+          "docType",
+          "summaryStatus",
+          "indexStatus",
+          "categoryIds",
+          "tags",
+          "suggestion",
+          "userEdited",
+          "thumbnailVersion",
+          "createdAt",
+          "updatedAt",
+          "readyAt",
+          "lastOpenedAt",
+          "processing"
+        ],
+        "type": "object"
+      },
       "DocumentDto": {
         "properties": {
           "categoryIds": {
@@ -639,6 +832,60 @@
         ],
         "type": "object"
       },
+      "ProcessingStageDto": {
+        "properties": {
+          "attempt": {
+            "type": "number"
+          },
+          "durationMs": {
+            "nullable": true,
+            "type": "number"
+          },
+          "errorCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "queuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stage": {
+            "example": "read",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "status",
+          "attempt",
+          "queuedAt",
+          "startedAt",
+          "finishedAt",
+          "durationMs",
+          "errorCode"
+        ],
+        "type": "object"
+      },
       "RefreshDto": {
         "properties": {
           "refreshToken": {
@@ -679,6 +926,22 @@
         ],
         "type": "object"
       },
+      "SetCategoriesDto": {
+        "properties": {
+          "categoryIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "categoryIds"
+        ],
+        "type": "object"
+      },
       "SettingsDto": {
         "properties": {
           "notifications": {
@@ -715,6 +978,63 @@
         ],
         "type": "object"
       },
+      "SyncResponseDto": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryDto"
+            },
+            "type": "array"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentDto"
+            },
+            "type": "array"
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "tombstones": {
+            "items": {
+              "$ref": "#/components/schemas/TombstoneDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents",
+          "categories",
+          "tombstones",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object"
+      },
+      "TombstoneDto": {
+        "properties": {
+          "entity": {
+            "enum": [
+              "document",
+              "category",
+              "research_note"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity",
+          "id"
+        ],
+        "type": "object"
+      },
       "UpdateCategoryDto": {
         "properties": {
           "colorKey": {
@@ -747,6 +1067,16 @@
           "sortOrder": {
             "minimum": 0,
             "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateDocumentDto": {
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "type": "object"
@@ -1127,6 +1457,285 @@
         ]
       }
     },
+    "/v1/documents/{id}": {
+      "delete": {
+        "operationId": "DocumentsController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion queued; the card disappears via sync when the purge finishes"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "get": {
+        "operationId": "DocumentsController_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetailDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      },
+      "patch": {
+        "operationId": "DocumentsController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDocumentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/categories": {
+      "put": {
+        "operationId": "DocumentsController_setCategories",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCategoriesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/keep-file-only": {
+      "post": {
+        "operationId": "DocumentsController_keepFileOnly",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/retry": {
+      "post": {
+        "operationId": "DocumentsController_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/thumbnail": {
+      "get": {
+        "operationId": "DocumentsController_thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "enum": [
+                "s",
+                "m",
+                "l"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirects to a short-lived signed image URL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "operationId": "EventsController_stream",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "text/event-stream; events per packages/contracts/schemas/events.schema.json"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "UsersController_me",
@@ -1184,6 +1793,53 @@
         ],
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/v1/sync": {
+      "get": {
+        "operationId": "SyncController_sync",
+        "parameters": [
+          {
+            "description": "Opaque cursor from the previous response; omit for a full sync",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "sync"
         ]
       }
     },
