@@ -1,0 +1,704 @@
+{
+  "components": {
+    "schemas": {
+      "CategoryDto": {
+        "properties": {
+          "colorKey": {
+            "enum": [
+              "work",
+              "finance",
+              "personal",
+              "manuals",
+              "research",
+              "teal",
+              "rose",
+              "slate"
+            ],
+            "type": "string"
+          },
+          "documentCount": {
+            "description": "Documents arrive in Stage 2; always 0 until then",
+            "type": "number"
+          },
+          "iconKey": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colorKey",
+          "iconKey",
+          "parentId",
+          "sortOrder",
+          "documentCount"
+        ],
+        "type": "object"
+      },
+      "CategoryListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CreateCategoryDto": {
+        "properties": {
+          "colorKey": {
+            "enum": [
+              "work",
+              "finance",
+              "personal",
+              "manuals",
+              "research",
+              "teal",
+              "rose",
+              "slate"
+            ],
+            "type": "string"
+          },
+          "iconKey": {
+            "example": "receipt",
+            "pattern": "^[a-z0-9-]{1,32}$",
+            "type": "string"
+          },
+          "name": {
+            "example": "Receipts",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "parentId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "colorKey",
+          "iconKey"
+        ],
+        "type": "object"
+      },
+      "DeviceDto": {
+        "properties": {
+          "appVersion": {
+            "example": "0.0.1",
+            "type": "string"
+          },
+          "id": {
+            "description": "Client-generated install id",
+            "format": "uuid",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform"
+        ],
+        "type": "object"
+      },
+      "EmailStartDto": {
+        "properties": {
+          "email": {
+            "example": "bawo@example.com",
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "EmailVerifyDto": {
+        "properties": {
+          "code": {
+            "example": "004213",
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceDto"
+          },
+          "email": {
+            "example": "bawo@example.com",
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code",
+          "device"
+        ],
+        "type": "object"
+      },
+      "MeDto": {
+        "properties": {
+          "displayName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "documentCount": {
+            "description": "Documents table arrives in Stage 2; always 0 until then",
+            "type": "number"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "plan": {
+            "example": "free",
+            "type": "string"
+          },
+          "researchNoteCount": {
+            "description": "Research notes arrive in Stage 10; always 0 until then",
+            "type": "number"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SettingsDto"
+          },
+          "signInMethods": {
+            "example": [
+              "email"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "storageQuotaBytes": {
+            "nullable": true,
+            "type": "number"
+          },
+          "storageUsedBytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "plan",
+          "storageUsedBytes",
+          "storageQuotaBytes",
+          "documentCount",
+          "researchNoteCount",
+          "signInMethods",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "NotificationSettingsDto": {
+        "properties": {
+          "documentReady": {
+            "type": "boolean"
+          },
+          "researchFinished": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "RefreshDto": {
+        "properties": {
+          "refreshToken": {
+            "description": "Opaque refresh token from sign-in or the previous refresh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object"
+      },
+      "SessionDto": {
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "accessTokenExpiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "isNewUser": {
+            "type": "boolean"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserSummaryDto"
+          }
+        },
+        "required": [
+          "accessToken",
+          "accessTokenExpiresAt",
+          "refreshToken",
+          "user",
+          "isNewUser"
+        ],
+        "type": "object"
+      },
+      "SettingsDto": {
+        "properties": {
+          "notifications": {
+            "$ref": "#/components/schemas/NotificationSettingsDto"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateCategoryDto": {
+        "properties": {
+          "colorKey": {
+            "enum": [
+              "work",
+              "finance",
+              "personal",
+              "manuals",
+              "research",
+              "teal",
+              "rose",
+              "slate"
+            ],
+            "type": "string"
+          },
+          "iconKey": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "parentId": {
+            "description": "null moves it to the top level",
+            "format": "uuid",
+            "nullable": true,
+            "type": "object"
+          },
+          "sortOrder": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateMeDto": {
+        "properties": {
+          "displayName": {
+            "maxLength": 80,
+            "nullable": true,
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SettingsDto"
+          }
+        },
+        "type": "object"
+      },
+      "UserSummaryDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "Generated from the NestJS controllers. Rules and error codes: docs/api-contract.md",
+    "title": "DocVault API",
+    "version": "1"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "HealthController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/v1/auth/email/start": {
+      "post": {
+        "operationId": "AuthController_start",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailStartDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "A code was sent if delivery is possible"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/email/verify": {
+      "post": {
+        "operationId": "AuthController_verify",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerifyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/categories": {
+      "get": {
+        "operationId": "CategoriesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "categories"
+        ]
+      },
+      "post": {
+        "operationId": "CategoriesController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "categories"
+        ]
+      }
+    },
+    "/v1/categories/{id}": {
+      "delete": {
+        "operationId": "CategoriesController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "categories"
+        ]
+      },
+      "patch": {
+        "operationId": "CategoriesController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCategoryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "categories"
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "UsersController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "account"
+        ]
+      },
+      "patch": {
+        "operationId": "UsersController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "account"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": []
+}
