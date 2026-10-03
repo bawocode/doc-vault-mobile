@@ -1,6 +1,7 @@
 package app.docvault.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -11,7 +12,7 @@ import kotlin.test.assertTrue
 class TokenContrastTest {
     private fun assertAA(name: String, fg: Color, bg: Color, min: Double = 4.5) {
         val ratio = contrastRatio(fg, bg)
-        assertTrue(ratio >= min, "$name contrast ${"%.2f".format(ratio)} < $min")
+        assertTrue(ratio >= min, "$name contrast ${round(ratio * 100) / 100} < $min")  // no String.format in common code
     }
 
     private fun checkTheme(theme: String, c: DvColors) {
