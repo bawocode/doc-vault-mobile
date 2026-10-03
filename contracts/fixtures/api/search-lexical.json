@@ -1,0 +1,36 @@
+{
+ "items": [
+  {
+   "kind": "document",
+   "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+   "score": 0.4521,
+   "match": {
+    "page": 7,
+    "headingPath": [
+     "4. Termination"
+    ],
+    "snippet": "…either party may end this agreement by giving 30 days' written notice after the probation period…",
+    "highlights": [
+     [
+      64,
+      70
+     ]
+    ],
+    "chunkId": "0192a3b4-0000-7000-8000-0000000000f1",
+    "charRange": [
+     1180,
+     1186
+    ]
+   },
+   "relatedLabel": null
+  },
+  {
+   "kind": "document",
+   "documentId": "0192a3b4-0000-7000-8000-0000000000d2",
+   "score": 0.2,
+   "match": null,
+   "relatedLabel": null
+  }
+ ],
+ "total": 2
+}

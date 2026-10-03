@@ -1,0 +1,101 @@
+-- On-device keyword search (ADR-0002 Mode A local, ADR-0011): FTS5 on the bundled SQLite, folding
+-- diacritics. card_fts mirrors what a card shows; page_text_fts holds the text of documents opened in
+-- the last 30 days (filled from the cached layout artefact).
+CREATE VIRTUAL TABLE card_fts USING fts5(
+  document_id UNINDEXED,
+  title,
+  body,
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE VIRTUAL TABLE page_text_fts USING fts5(
+  document_id UNINDEXED,
+  page_no UNINDEXED,
+  text,
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+-- Files cached for the viewer (30 days since last open, ADR-0003).
+CREATE TABLE cached_file (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  view_path TEXT NOT NULL,
+  layout_path TEXT,
+  size_bytes INTEGER NOT NULL,
+  -- The document's readyAt when cached: a re-read document (retry) is fetched again.
+  source_version TEXT NOT NULL,
+  cached_at INTEGER NOT NULL,
+  last_opened_at INTEGER NOT NULL
+);
+
+CREATE TABLE recent_search (
+  query TEXT NOT NULL PRIMARY KEY,
+  searched_at INTEGER NOT NULL
+);
+
+insertCard:
+INSERT INTO card_fts (document_id, title, body) VALUES (?, ?, ?);
+
+deleteCard:
+DELETE FROM card_fts WHERE document_id = ?;
+
+clearCards:
+DELETE FROM card_fts;
+
+insertPage:
+INSERT INTO page_text_fts (document_id, page_no, text) VALUES (?, ?, ?);
+
+deletePages:
+DELETE FROM page_text_fts WHERE document_id = ?;
+
+clearPages:
+DELETE FROM page_text_fts;
+
+-- Best rank per document across card fields (title weighted 10×) and cached page text.
+-- `snippet` marks matches with \u0002 … \u0003 (parsed like the server's snippets).
+searchCards:
+SELECT document_id, bm25(card_fts, 0.0, 10.0, 1.0) AS rank
+FROM card_fts WHERE card_fts MATCH :query
+ORDER BY rank LIMIT :limit;
+
+searchPages:
+SELECT document_id, page_no, text, snippet(page_text_fts, 2, char(2), char(3), '…', 24) AS snip,
+  bm25(page_text_fts) AS rank
+FROM page_text_fts WHERE page_text_fts MATCH :query
+ORDER BY rank LIMIT :limit;
+
+cachedFile:
+SELECT * FROM cached_file WHERE document_id = ?;
+
+upsertCachedFile:
+INSERT OR REPLACE INTO cached_file (document_id, view_path, layout_path, size_bytes, source_version, cached_at, last_opened_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+touchCachedFile:
+UPDATE cached_file SET last_opened_at = ? WHERE document_id = ?;
+
+expiredFiles:
+SELECT * FROM cached_file WHERE last_opened_at < ?;
+
+deleteCachedFile:
+DELETE FROM cached_file WHERE document_id = ?;
+
+allCachedFiles:
+SELECT * FROM cached_file;
+
+clearCachedFiles:
+DELETE FROM cached_file;
+
+cachedDocumentCount:
+SELECT count(*) FROM cached_file;
+
+addRecentSearch:
+INSERT OR REPLACE INTO recent_search (query, searched_at) VALUES (?, ?);
+
+recentSearches:
+SELECT query FROM recent_search ORDER BY searched_at DESC LIMIT 5;
+
+trimRecentSearches:
+DELETE FROM recent_search WHERE query NOT IN (SELECT query FROM recent_search ORDER BY searched_at DESC LIMIT 5);
+
+clearRecentSearches:
+DELETE FROM recent_search;

@@ -538,6 +538,46 @@
         ],
         "type": "object"
       },
+      "DocumentFileDto": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "layoutUrl": {
+            "description": "layout.v1.json.gz (served with Content-Encoding: gzip)",
+            "nullable": true,
+            "type": "string"
+          },
+          "layoutVersion": {
+            "description": "Layout artefact version; null when there is none",
+            "nullable": true,
+            "type": "number"
+          },
+          "originalUrl": {
+            "description": "The file as uploaded (\"Open in another app\")",
+            "type": "string"
+          },
+          "viewSizeBytes": {
+            "nullable": true,
+            "type": "number"
+          },
+          "viewUrl": {
+            "description": "PDF to render: the rendition for DOCX, the original for PDF; null for unsupported types",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "viewUrl",
+          "originalUrl",
+          "layoutUrl",
+          "expiresAt",
+          "viewSizeBytes",
+          "layoutVersion"
+        ],
+        "type": "object"
+      },
       "DocumentTagDto": {
         "properties": {
           "confirmed": {
@@ -895,6 +935,117 @@
         },
         "required": [
           "refreshToken"
+        ],
+        "type": "object"
+      },
+      "SearchHitDto": {
+        "properties": {
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "document",
+              "research_note"
+            ],
+            "type": "string"
+          },
+          "match": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchMatchDto"
+              }
+            ],
+            "description": "Null when only the title matched",
+            "nullable": true,
+            "type": "object"
+          },
+          "relatedLabel": {
+            "description": "Semantic results only (Stage 5)",
+            "nullable": true,
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "documentId",
+          "score",
+          "match",
+          "relatedLabel"
+        ],
+        "type": "object"
+      },
+      "SearchMatchDto": {
+        "properties": {
+          "charRange": {
+            "description": "[start, end) offsets into the page text (viewer highlight, ADR-0003)",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "chunkId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "headingPath": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "highlights": {
+            "description": "[start, end) offsets into snippet",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "snippet": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "headingPath",
+          "snippet",
+          "highlights",
+          "chunkId",
+          "charRange"
+        ],
+        "type": "object"
+      },
+      "SearchResponseDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitDto"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Matching documents before the limit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -1606,6 +1757,41 @@
         ]
       }
     },
+    "/v1/documents/{id}/file": {
+      "get": {
+        "operationId": "DocumentsController_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFileDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/v1/documents/{id}/keep-file-only": {
       "post": {
         "operationId": "DocumentsController_keepFileOnly",
@@ -1628,6 +1814,34 @@
                 }
               }
             },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/opened": {
+      "post": {
+        "operationId": "DocumentsController_opened",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
             "description": ""
           }
         },
@@ -1793,6 +2007,113 @@
         ],
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/v1/search/lexical": {
+      "get": {
+        "operationId": "SearchController_lexicalSearch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated category ids (any of)",
+            "in": "query",
+            "name": "categoryIds",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated tag ids (any of)",
+            "in": "query",
+            "name": "tagIds",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated: pdf, docx, scanned (any of)",
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "addedFrom",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "addedTo",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "documents",
+                "notes",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "search"
         ]
       }
     },

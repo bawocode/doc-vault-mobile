@@ -67,6 +67,17 @@ class FakeLocalFiles : LocalFiles {
     override suspend fun delete(path: String) { deleted += path; contents.remove(path) }
     override suspend fun readCache(name: String) = cache[name]
     override suspend fun writeCache(name: String, bytes: ByteArray) { cache[name] = bytes }
+    override suspend fun openDocumentFile(documentId: String, name: String): app.docvault.data.documents.FileSink {
+        val path = "/viewer/$documentId/$name"
+        val buf = mutableListOf<Byte>()
+        return object : app.docvault.data.documents.FileSink {
+            override suspend fun write(bytes: ByteArray, length: Int) { for (i in 0 until length) buf += bytes[i] }
+            override suspend fun close(): String { contents[path] = buf.toByteArray(); return path }
+            override suspend fun discard() { buf.clear() }
+        }
+    }
+    override suspend fun readFile(path: String) = contents[path]
+    override suspend fun deleteDocumentFiles(documentId: String) { contents.keys.removeAll { it.startsWith("/viewer/$documentId/") } }
     override suspend fun wipe() { contents.clear(); cache.clear() }
 }
 

@@ -127,3 +127,38 @@ data class UploadStatusDto(
 @Serializable data class PartNumbersRequest(val partNumbers: List<Int>)
 @Serializable data class PartsResponseDto(val parts: List<PresignedPartDto>)
 @Serializable data class CompleteUploadResponseDto(val document: DocumentDto)
+
+// --- search and viewer (Stage 3) -------------------------------------------------------------------
+
+@Serializable
+data class SearchMatchDto(
+    val page: Int,
+    val headingPath: List<String> = emptyList(),
+    val snippet: String,
+    /** `[start, end)` offsets into [snippet]. */
+    val highlights: List<List<Int>> = emptyList(),
+    val chunkId: String,
+    /** `[start, end)` offsets into the page text, for the viewer highlight (ADR-0003). */
+    val charRange: List<Int>,
+)
+
+@Serializable
+data class SearchHitDto(
+    val kind: String,
+    val documentId: String,
+    val score: Double,
+    val match: SearchMatchDto? = null,
+    val relatedLabel: String? = null,
+)
+
+@Serializable data class SearchResponseDto(val items: List<SearchHitDto>, val total: Int)
+
+@Serializable
+data class DocumentFileDto(
+    val viewUrl: String? = null,
+    val originalUrl: String,
+    val layoutUrl: String? = null,
+    val expiresAt: String,
+    val viewSizeBytes: Long? = null,
+    val layoutVersion: Int? = null,
+)

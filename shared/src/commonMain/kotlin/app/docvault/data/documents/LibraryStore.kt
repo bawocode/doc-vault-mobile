@@ -74,6 +74,7 @@ interface LibraryStore {
 
 class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
     private val q get() = db.libraryQueries
+    private val s get() = db.searchQueries
 
     override fun feed(): Flow<List<DocumentDto>> =
         q.feed().asFlow().mapToList(Dispatchers.IO).map { rows -> rows.map(::decode) }
@@ -100,7 +101,10 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
             }
             page.tombstones.forEach { t ->
                 when (t.entity) {
-                    "document" -> q.deleteDocument(t.id)
+                    "document" -> {
+                        q.deleteDocument(t.id)
+                        unindex(t.id)
+                    }
                     "category" -> q.deleteCategory(t.id)
                 }
             }
@@ -110,7 +114,12 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
 
     override suspend fun retainDocuments(ids: Set<String>) {
         val local = q.feed().awaitAsList().map(::decode).map { it.id }
-        db.transaction { local.filterNot { it in ids }.forEach { q.deleteDocument(it) } }
+        db.transaction {
+            local.filterNot { it in ids }.forEach {
+                q.deleteDocument(it)
+                unindex(it)
+            }
+        }
     }
 
     override suspend fun upsert(doc: DocumentDto) {
@@ -120,7 +129,10 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
     override suspend fun document(id: String): DocumentDto? = q.documentById(id).awaitAsOneOrNull()?.let(::decode)
 
     override suspend fun remove(id: String) {
-        q.deleteDocument(id)
+        db.transaction {
+            q.deleteDocument(id)
+            unindex(id)
+        }
     }
 
     override suspend fun markDeleting(id: String) {
@@ -165,11 +177,23 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
             q.clearCategories()
             q.clearSyncState()
             q.clearUploads()
+            s.clearCards()
+            s.clearPages()
+            s.clearCachedFiles()
+            s.clearRecentSearches()
         }
     }
 
     private suspend fun put(doc: DocumentDto) {
         q.upsertDocument(doc.id, doc.sha256, doc.status, doc.createdAt, ApiJson.encodeToString(DocumentDto.serializer(), doc))
+        // card_fts follows the card in the same statement sequence, so the index can't drift (ADR-0011).
+        s.deleteCard(doc.id)
+        if (doc.status != "deleting") s.insertCard(doc.id, doc.title, cardBody(doc))
+    }
+
+    private suspend fun unindex(id: String) {
+        s.deleteCard(id)
+        s.deletePages(id)
     }
 
     private fun decode(json: String): DocumentDto = ApiJson.decodeFromString(DocumentDto.serializer(), json)
@@ -194,4 +218,13 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
         errorCode = u.error_code,
         createdAt = u.created_at,
     )
+}
+
+/** What a card shows, as searchable text: summary, key points, tags, filename, type. */
+internal fun cardBody(doc: DocumentDto): String = buildString {
+    doc.summary?.let { append(it).append('\n') }
+    doc.keyPoints.forEach { append(it.text).append('\n') }
+    doc.tags.forEach { append(it.name).append(' ') }
+    append('\n').append(doc.originalFilename)
+    doc.docType?.let { append(' ').append(it) }
 }

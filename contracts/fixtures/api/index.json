@@ -12,5 +12,7 @@
   "upload-duplicate.json": "InitiateUploadResponseDto",
   "upload-status.json": "UploadStatusDto",
   "upload-complete.json": "CompleteUploadResponseDto",
-  "document-detail.json": "DocumentDetailDto"
+  "document-detail.json": "DocumentDetailDto",
+  "search-lexical.json": "SearchResponseDto",
+  "document-file.json": "DocumentFileDto"
 }

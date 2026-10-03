@@ -2,6 +2,7 @@
 
 package app.docvault.platform
 
+import app.docvault.data.documents.FileSink
 import app.docvault.data.documents.LocalFiles
 import app.docvault.data.documents.PickedFile
 import app.docvault.data.documents.StagedFile
@@ -41,6 +42,9 @@ import platform.Foundation.writeToFile
 import platform.PDFKit.PDFDocument
 import platform.PDFKit.kPDFDisplayBoxMediaBox
 import platform.UIKit.UIImagePNGRepresentation
+import platform.posix.fclose
+import platform.posix.fopen
+import platform.posix.fwrite
 import platform.posix.memcpy
 
 /** Staged uploads in Application Support/uploads; thumbnails in Caches/thumbs. */
@@ -48,6 +52,7 @@ class IosLocalFiles : LocalFiles {
     private val fm = NSFileManager.defaultManager
     private val uploads = dir(NSApplicationSupportDirectory, "uploads")
     private val thumbs = dir(NSCachesDirectory, "thumbs")
+    private val viewer = dir(NSApplicationSupportDirectory, "viewer")
 
     private fun dir(base: ULong, name: String): String {
         val root = fm.URLForDirectory(base, NSUserDomainMask, null, true, null)!!
@@ -123,12 +128,45 @@ class IosLocalFiles : LocalFiles {
         withContext(Dispatchers.IO) { bytes.toNSData().writeToFile("$thumbs/$name", true) }
     }
 
+    override suspend fun openDocumentFile(documentId: String, name: String): FileSink = withContext(Dispatchers.IO) {
+        val dir = "$viewer/$documentId"
+        fm.createDirectoryAtPath(dir, true, null, null)
+        val target = "$dir/$name"
+        val partial = "$target.part"
+        val file = fopen(partial, "wb") ?: error("cannot write $partial")
+        object : FileSink {
+            override suspend fun write(bytes: ByteArray, length: Int) = withContext(Dispatchers.IO) {
+                if (length > 0) bytes.usePinned { fwrite(it.addressOf(0), 1u, length.toULong(), file) }
+                Unit
+            }
+            override suspend fun close(): String = withContext(Dispatchers.IO) {
+                fclose(file)
+                fm.removeItemAtPath(target, null)
+                check(fm.moveItemAtPath(partial, target, null)) { "rename failed" }
+                target
+            }
+            override suspend fun discard() = withContext(Dispatchers.IO) {
+                fclose(file)
+                fm.removeItemAtPath(partial, null)
+                Unit
+            }
+        }
+    }
+
+    override suspend fun readFile(path: String): ByteArray? = withContext(Dispatchers.IO) {
+        NSData.create(contentsOfFile = path)?.toByteArray()
+    }
+
+    override suspend fun deleteDocumentFiles(documentId: String) {
+        withContext(Dispatchers.IO) { fm.removeItemAtPath("$viewer/$documentId", null) }
+    }
+
     override suspend fun wipe() {
         withContext(Dispatchers.IO) {
-            fm.removeItemAtPath(uploads, null)
-            fm.removeItemAtPath(thumbs, null)
-            fm.createDirectoryAtPath(uploads, true, null, null)
-            fm.createDirectoryAtPath(thumbs, true, null, null)
+            for (d in listOf(uploads, thumbs, viewer)) {
+                fm.removeItemAtPath(d, null)
+                fm.createDirectoryAtPath(d, true, null, null)
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import app.docvault.data.documents.FileSink
 import app.docvault.data.documents.LocalFiles
 import app.docvault.data.documents.PickedFile
 import app.docvault.data.documents.StagedFile
@@ -21,6 +22,7 @@ class AndroidLocalFiles(context: Context) : LocalFiles {
     private val app = context.applicationContext
     private val uploads = File(app.filesDir, "uploads")
     private val thumbs = File(app.cacheDir, "thumbs")
+    private val viewer = File(app.filesDir, "viewer")
 
     override suspend fun stage(file: PickedFile, documentId: String): StagedFile = withContext(Dispatchers.IO) {
         uploads.mkdirs()
@@ -92,10 +94,39 @@ class AndroidLocalFiles(context: Context) : LocalFiles {
         }
     }
 
+    override suspend fun openDocumentFile(documentId: String, name: String): FileSink = withContext(Dispatchers.IO) {
+        val dir = File(viewer, documentId).apply { mkdirs() }
+        val target = File(dir, name)
+        val partial = File(dir, "$name.part")
+        val out = partial.outputStream().buffered()
+        object : FileSink {
+            override suspend fun write(bytes: ByteArray, length: Int) = withContext(Dispatchers.IO) { out.write(bytes, 0, length) }
+            override suspend fun close(): String = withContext(Dispatchers.IO) {
+                out.close()
+                check(partial.renameTo(target) || (target.delete() && partial.renameTo(target))) { "rename failed" }
+                target.absolutePath
+            }
+            override suspend fun discard() = withContext(Dispatchers.IO) {
+                runCatching { out.close() }
+                partial.delete()
+                Unit
+            }
+        }
+    }
+
+    override suspend fun readFile(path: String): ByteArray? = withContext(Dispatchers.IO) {
+        File(path).takeIf { it.isFile }?.readBytes()
+    }
+
+    override suspend fun deleteDocumentFiles(documentId: String) {
+        withContext(Dispatchers.IO) { File(viewer, documentId).deleteRecursively() }
+    }
+
     override suspend fun wipe() {
         withContext(Dispatchers.IO) {
             uploads.deleteRecursively()
             thumbs.deleteRecursively()
+            viewer.deleteRecursively()
         }
     }
 }

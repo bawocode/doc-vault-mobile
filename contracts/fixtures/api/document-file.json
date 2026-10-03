@@ -1,0 +1,8 @@
+{
+ "viewUrl": "https://s3.example/u/x/d/y/original?X-Amz-Signature=a",
+ "originalUrl": "https://s3.example/u/x/d/y/original?response-content-disposition=attachment&X-Amz-Signature=b",
+ "layoutUrl": "https://s3.example/u/x/d/y/layout.v1.json.gz?X-Amz-Signature=c",
+ "expiresAt": "2026-10-03T10:05:00.000Z",
+ "viewSizeBytes": 1843200,
+ "layoutVersion": 1
+}

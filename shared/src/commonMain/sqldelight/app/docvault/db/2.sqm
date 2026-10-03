@@ -1,0 +1,37 @@
+-- v2 → v3 (Stage 3): on-device search index, viewer file cache, recent searches. Mirrors Search.sq.
+CREATE VIRTUAL TABLE card_fts USING fts5(
+  document_id UNINDEXED,
+  title,
+  body,
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE VIRTUAL TABLE page_text_fts USING fts5(
+  document_id UNINDEXED,
+  page_no UNINDEXED,
+  text,
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE TABLE cached_file (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  view_path TEXT NOT NULL,
+  layout_path TEXT,
+  size_bytes INTEGER NOT NULL,
+  -- The document's readyAt when cached: a re-read document (retry) is fetched again.
+  source_version TEXT NOT NULL,
+  cached_at INTEGER NOT NULL,
+  last_opened_at INTEGER NOT NULL
+);
+
+CREATE TABLE recent_search (
+  query TEXT NOT NULL PRIMARY KEY,
+  searched_at INTEGER NOT NULL
+);
+
+-- Cards already on the phone become searchable at once; key points and tags are added when each
+-- card next syncs.
+INSERT INTO card_fts (document_id, title, body)
+SELECT id, json_extract(json, '$.title'),
+  coalesce(json_extract(json, '$.summary'), '') || ' ' || json_extract(json, '$.originalFilename')
+FROM document WHERE status <> 'deleting';

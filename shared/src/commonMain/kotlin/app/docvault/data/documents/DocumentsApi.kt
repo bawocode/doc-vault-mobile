@@ -10,7 +10,12 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readAvailable
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -57,8 +62,60 @@ class DocumentsApi(private val client: HttpClient, private val transfer: HttpCli
         }
     }
 
+    /**
+     * Streams a presigned URL into [sink] (no bearer token), reporting bytes so far and the total when
+     * known. Large files never sit in memory.
+     */
+    suspend fun downloadTo(url: String, sink: FileSink, onProgress: (Long, Long?) -> Unit = { _, _ -> }) {
+        try {
+            transfer.prepareGet(url).execute { response ->
+                if (!response.status.isSuccess()) throw response.toApiException()
+                val total = response.contentLength()
+                val channel = response.bodyAsChannel()
+                val buffer = ByteArray(64 * 1024)
+                var done = 0L
+                while (true) {
+                    val n = channel.readAvailable(buffer, 0, buffer.size)
+                    if (n < 0) break
+                    if (n == 0) continue
+                    sink.write(buffer, n)
+                    done += n
+                    onProgress(done, total)
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: app.docvault.data.remote.ApiException) {
+            throw e
+        } catch (e: Exception) {
+            throw app.docvault.data.remote.ApiException.Network(e)
+        }
+    }
+
     /** Plain GET of a presigned URL (no bearer token). */
     suspend fun download(url: String): ByteArray = apiCall { transfer.get(url) }.bodyOrThrow()
+
+    // --- search and viewer -------------------------------------------------------------------------
+
+    /** Search Mode A, server keyword part (ADR-0002). Callers cancel the previous call per keystroke. */
+    suspend fun searchLexical(query: String, filters: SearchFilters, limit: Int = 20): SearchResponseDto =
+        apiCall {
+            client.get("v1/search/lexical") {
+                parameter("q", query)
+                parameter("limit", limit)
+                if (filters.categoryIds.isNotEmpty()) parameter("categoryIds", filters.categoryIds.joinToString(","))
+                if (filters.tagIds.isNotEmpty()) parameter("tagIds", filters.tagIds.joinToString(","))
+                if (filters.types.isNotEmpty()) parameter("types", filters.types.joinToString(",") { it.key })
+                filters.addedFrom?.let { parameter("addedFrom", it) }
+                filters.addedTo?.let { parameter("addedTo", it) }
+            }
+        }.bodyOrThrow()
+
+    suspend fun file(id: String): DocumentFileDto = apiCall { client.get("v1/documents/$id/file") }.bodyOrThrow()
+
+    suspend fun opened(id: String) {
+        apiCall { client.post("v1/documents/$id/opened") }
+    }
 
     // --- uploads -----------------------------------------------------------------------------------
 

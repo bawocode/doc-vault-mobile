@@ -17,6 +17,20 @@ interface LocalFiles {
     suspend fun delete(path: String)
     suspend fun readCache(name: String): ByteArray?
     suspend fun writeCache(name: String, bytes: ByteArray)
-    /** Sign-out: staged uploads and cached thumbnails. */
+    /** Viewer cache: a streaming writer for one of a document's files; `close()` returns its path. */
+    suspend fun openDocumentFile(documentId: String, name: String): FileSink
+    suspend fun readFile(path: String): ByteArray?
+    suspend fun deleteDocumentFiles(documentId: String)
+
+    /** Sign-out: staged uploads, cached thumbnails and viewer files. */
     suspend fun wipe()
+}
+
+/** Appends bytes to a file being downloaded. */
+interface FileSink {
+    suspend fun write(bytes: ByteArray, length: Int)
+    /** Finishes the file and returns its absolute path. */
+    suspend fun close(): String
+    /** Abandons a partial file. */
+    suspend fun discard()
 }
