@@ -3,6 +3,7 @@ package app.docvault.data.documents
 import app.docvault.data.remote.apiCall
 import app.docvault.data.remote.bodyOrThrow
 import app.docvault.data.remote.jsonBody
+import app.docvault.data.remote.toApiException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -40,14 +41,20 @@ class DocumentsApi(private val client: HttpClient, private val transfer: HttpCli
     suspend fun keepFileOnly(id: String): DocumentDto =
         apiCall { client.post("v1/documents/$id/keep-file-only") }.bodyOrThrow()
 
-    /** Signed thumbnail URL, or null when the document has none yet (404). */
+    /** Signed thumbnail URL from the 302, or null when the document has none yet (404). */
     suspend fun thumbnailUrl(id: String, size: String): String? {
         val response: HttpResponse = try {
-            apiCall { noRedirect.get("v1/documents/$id/thumbnail") { parameter("size", size) } }
-        } catch (e: app.docvault.data.remote.ApiException.Http) {
-            if (e.status == HttpStatusCode.NotFound.value) return null else throw e
+            noRedirect.get("v1/documents/$id/thumbnail") { parameter("size", size) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw app.docvault.data.remote.ApiException.Network(e)
         }
-        return response.headers[HttpHeaders.Location]
+        return when (response.status) {
+            HttpStatusCode.Found, HttpStatusCode.SeeOther, HttpStatusCode.TemporaryRedirect -> response.headers[HttpHeaders.Location]
+            HttpStatusCode.NotFound -> null
+            else -> throw response.toApiException()
+        }
     }
 
     /** Plain GET of a presigned URL (no bearer token). */

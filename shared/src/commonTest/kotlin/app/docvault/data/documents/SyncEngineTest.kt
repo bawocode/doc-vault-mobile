@@ -75,4 +75,14 @@ class SyncEngineTest {
         assertEquals(SyncEngine.Status.Failed(offline = true), engine.status.value)
         assertEquals(setOf("a"), store.docs.value.keys)
     }
+
+    @Test fun thumbnailRedirectIsReadNotFollowed() = runTest {
+        val docs = DocumentsApi(createHttpClient("http://api.test/", api.engine), createTransferClient(api.engine))
+        api.routes["GET /v1/documents/d1/thumbnail"] = {
+            respond("", HttpStatusCode.Found, io.ktor.http.headersOf(io.ktor.http.HttpHeaders.Location, "https://s3.test/thumb-m.webp?sig=1"))
+        }
+        assertEquals("https://s3.test/thumb-m.webp?sig=1", docs.thumbnailUrl("d1", "m"))
+        assertNull(docs.thumbnailUrl("missing", "m"))
+        assertEquals(0, api.count("GET /thumb-m.webp"))
+    }
 }
