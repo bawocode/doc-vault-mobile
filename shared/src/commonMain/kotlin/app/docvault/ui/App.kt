@@ -1,0 +1,73 @@
+package app.docvault.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.docvault.ui.components.AdaptiveNavigationBar
+import app.docvault.ui.components.NavItem
+import app.docvault.ui.icons.DvIcons
+import app.docvault.ui.screens.DiagnosticsRow
+import app.docvault.ui.screens.PlaceholderScreen
+import app.docvault.ui.theme.DocVaultTheme
+import kotlinx.serialization.Serializable
+
+// Four fixed destinations (ARCH p.8, BRIEF "do not change"). Type-safe routes.
+@Serializable data object LibraryRoute
+@Serializable data object CategoriesRoute
+@Serializable data object AskRoute
+@Serializable data object ProfileRoute
+
+private val tabs = listOf(
+    NavItem("Library", DvIcons.Library, DvIcons.LibraryFilled) to LibraryRoute,
+    NavItem("Categories", DvIcons.Categories, DvIcons.CategoriesFilled) to CategoriesRoute,
+    NavItem("Ask", DvIcons.Ask, DvIcons.AskFilled) to AskRoute,
+    NavItem("Profile", DvIcons.Profile, DvIcons.ProfileFilled) to ProfileRoute,
+)
+
+@Composable
+fun App() {
+    DocVaultTheme {
+        val nav = rememberNavController()
+        val entry by nav.currentBackStackEntryAsState()
+        val selected = tabs.indexOfFirst { (_, route) -> entry?.destination?.hasRoute(route::class) == true }
+            .coerceAtLeast(0)
+        Scaffold(
+            containerColor = DocVaultTheme.colors.bgCanvas,
+            bottomBar = {
+                AdaptiveNavigationBar(tabs.map { it.first }, selected) { index ->
+                    nav.navigate(tabs[index].second) {
+                        // Standard tab behaviour: one copy per tab, state restored on return.
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            },
+        ) { padding ->
+            NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
+                composable<LibraryRoute> {
+                    PlaceholderScreen("Library", DvIcons.Library, "Your documents will appear here.")
+                }
+                composable<CategoriesRoute> {
+                    PlaceholderScreen("Categories", DvIcons.Categories, "Organise documents into categories.")
+                }
+                composable<AskRoute> {
+                    PlaceholderScreen("Ask", DvIcons.Ask, "Ask questions about your documents.")
+                }
+                composable<ProfileRoute> {
+                    PlaceholderScreen("Profile", DvIcons.Profile, "Your account and privacy settings.") {
+                        DiagnosticsRow()
+                    }
+                }
+            }
+        }
+    }
+}
