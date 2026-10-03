@@ -64,6 +64,17 @@
         ],
         "type": "object"
       },
+      "CompleteUploadResponseDto": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentDto"
+          }
+        },
+        "required": [
+          "document"
+        ],
+        "type": "object"
+      },
       "CreateCategoryDto": {
         "properties": {
           "colorKey": {
@@ -128,6 +139,240 @@
         ],
         "type": "object"
       },
+      "DocumentDto": {
+        "properties": {
+          "categoryIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "docType": {
+            "nullable": true,
+            "type": "string"
+          },
+          "failure": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentFailureDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "fileType": {
+            "enum": [
+              "pdf",
+              "docx",
+              "other"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "indexStatus": {
+            "enum": [
+              "pending",
+              "lexical",
+              "done",
+              "lexical_degraded",
+              "not_applicable"
+            ],
+            "type": "string"
+          },
+          "keyPoints": {
+            "items": {
+              "$ref": "#/components/schemas/KeyPointDto"
+            },
+            "type": "array"
+          },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastOpenedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "ocr": {
+            "type": "boolean"
+          },
+          "originalFilename": {
+            "type": "string"
+          },
+          "pageCount": {
+            "nullable": true,
+            "type": "number"
+          },
+          "readyAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Hex SHA-256 of the file; lets the app spot duplicates before uploading",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "stage": {
+            "enum": [
+              "upload",
+              "read",
+              "summarise",
+              "done"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "uploading",
+              "processing",
+              "ready",
+              "failed",
+              "deleting"
+            ],
+            "type": "string"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/SuggestionDto"
+          },
+          "summary": {
+            "nullable": true,
+            "type": "string"
+          },
+          "summaryStatus": {
+            "enum": [
+              "pending",
+              "done",
+              "failed_retrying",
+              "not_applicable"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentTagDto"
+            },
+            "type": "array"
+          },
+          "thumbnailVersion": {
+            "description": "Bumps when thumbnails change; null until generated",
+            "nullable": true,
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "titleSource": {
+            "enum": [
+              "filename",
+              "ai",
+              "user"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userEdited": {
+            "$ref": "#/components/schemas/UserEditedDto"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "titleSource",
+          "originalFilename",
+          "fileType",
+          "mimeType",
+          "sizeBytes",
+          "sha256",
+          "pageCount",
+          "language",
+          "status",
+          "stage",
+          "failure",
+          "ocr",
+          "summary",
+          "keyPoints",
+          "docType",
+          "summaryStatus",
+          "indexStatus",
+          "categoryIds",
+          "tags",
+          "suggestion",
+          "userEdited",
+          "thumbnailVersion",
+          "createdAt",
+          "updatedAt",
+          "readyAt",
+          "lastOpenedAt"
+        ],
+        "type": "object"
+      },
+      "DocumentFailureDto": {
+        "properties": {
+          "code": {
+            "description": "App owns the copy for each code (api-contract §2)",
+            "example": "PDF_ENCRYPTED",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "upload",
+              "read"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "code"
+        ],
+        "type": "object"
+      },
+      "DocumentTagDto": {
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "ai",
+              "user"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "confirmed"
+        ],
+        "type": "object"
+      },
       "EmailStartDto": {
         "properties": {
           "email": {
@@ -161,6 +406,117 @@
           "email",
           "code",
           "device"
+        ],
+        "type": "object"
+      },
+      "InitiateUploadDto": {
+        "properties": {
+          "categoryIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "documentId": {
+            "description": "Client-generated UUIDv7; initiate is idempotent on it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "filename": {
+            "example": "Lease Agreement — Flat 4B.pdf",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "mimeType": {
+            "example": "application/pdf",
+            "type": "string"
+          },
+          "pageCount": {
+            "description": "From the device for PDFs; the worker sets the real value",
+            "minimum": 1,
+            "type": "number"
+          },
+          "sha256": {
+            "description": "Hex SHA-256 computed on the device (verified by the worker)",
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "filename",
+          "mimeType",
+          "sizeBytes",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "InitiateUploadResponseDto": {
+        "properties": {
+          "documentId": {
+            "description": "For duplicates: the existing document",
+            "format": "uuid",
+            "type": "string"
+          },
+          "linkedCategoryIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "partCount": {
+            "type": "number"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PresignedPartDto"
+            },
+            "type": "array"
+          },
+          "partSize": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "upload",
+              "duplicate"
+            ],
+            "type": "string"
+          },
+          "uploadId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "documentId"
+        ],
+        "type": "object"
+      },
+      "KeyPointDto": {
+        "properties": {
+          "page": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -234,6 +590,55 @@
         },
         "type": "object"
       },
+      "PartNumbersDto": {
+        "properties": {
+          "partNumbers": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "partNumbers"
+        ],
+        "type": "object"
+      },
+      "PartsResponseDto": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PresignedPartDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "type": "object"
+      },
+      "PresignedPartDto": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "partNumber": {
+            "type": "number"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "partNumber",
+          "url",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "RefreshDto": {
         "properties": {
           "refreshToken": {
@@ -280,6 +685,34 @@
             "$ref": "#/components/schemas/NotificationSettingsDto"
           }
         },
+        "type": "object"
+      },
+      "SuggestionDto": {
+        "properties": {
+          "categoryId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "categoryName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "pending",
+              "accepted",
+              "skipped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "categoryId",
+          "categoryName"
+        ],
         "type": "object"
       },
       "UpdateCategoryDto": {
@@ -329,6 +762,62 @@
             "$ref": "#/components/schemas/SettingsDto"
           }
         },
+        "type": "object"
+      },
+      "UploadStatusDto": {
+        "properties": {
+          "completedParts": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "partCount": {
+            "type": "number"
+          },
+          "partSize": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "completed",
+              "aborted",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "documentId",
+          "partSize",
+          "partCount",
+          "completedParts"
+        ],
+        "type": "object"
+      },
+      "UserEditedDto": {
+        "properties": {
+          "keyPoints": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "keyPoints"
+        ],
         "type": "object"
       },
       "UserSummaryDto": {
@@ -695,6 +1184,193 @@
         ],
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/v1/uploads": {
+      "post": {
+        "operationId": "UploadsController_initiate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateUploadDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiateUploadResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiateUploadResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/v1/uploads/{id}": {
+      "delete": {
+        "operationId": "UploadsController_abort",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uploads"
+        ]
+      },
+      "get": {
+        "operationId": "UploadsController_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatusDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/v1/uploads/{id}/complete": {
+      "post": {
+        "operationId": "UploadsController_complete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteUploadResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/v1/uploads/{id}/parts": {
+      "post": {
+        "operationId": "UploadsController_parts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartNumbersDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uploads"
         ]
       }
     }
