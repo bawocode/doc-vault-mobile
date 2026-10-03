@@ -1,0 +1,1 @@
+{ "error": { "code": "VALIDATION_FAILED", "message": "Some fields need attention.", "details": { "fields": [{ "path": "email", "code": "isEmail" }, { "path": "device.platform", "code": "isIn" }] }, "requestId": "req-87654321" } }

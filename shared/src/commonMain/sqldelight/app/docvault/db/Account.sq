@@ -1,0 +1,19 @@
+-- Local mirror of the signed-in account (GET /v1/me). Wiped on sign-out (OFF-8).
+CREATE TABLE account (
+  id TEXT NOT NULL PRIMARY KEY,
+  email TEXT NOT NULL,
+  display_name TEXT,
+  plan TEXT NOT NULL,
+  storage_used_bytes INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO account (id, email, display_name, plan, storage_used_bytes, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+current:
+SELECT * FROM account LIMIT 1;
+
+clear:
+DELETE FROM account;

@@ -1,0 +1,1 @@
+{ "error": { "code": "RATE_LIMITED", "message": "Too many attempts. Please wait and try again.", "details": { "retryAfterSeconds": 540 }, "requestId": "req-12345678" } }

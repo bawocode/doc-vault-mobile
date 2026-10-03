@@ -1,10 +1,23 @@
 package app.docvault.data.remote
 
+import app.docvault.data.auth.RefreshRequest
+import app.docvault.data.auth.SessionDto
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.auth.Auth
+import io.ktor.client.plugins.auth.providers.BearerTokens
+import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -14,12 +27,21 @@ val ApiJson = Json {
     explicitNulls = false
 }
 
+/** What the HTTP client needs from the session layer (kept as an interface to avoid a DI cycle). */
+interface SessionHooks {
+    fun currentTokens(): BearerTokens?
+    fun tokensRefreshed(access: String, refresh: String)
+    /** The server rejected the refresh token (expired, revoked, reused): sign the user out. */
+    suspend fun sessionEnded()
+}
+
 /**
- * One HttpClient for the app. `engine = null` picks the platform engine from the classpath
- * (OkHttp on Android, Darwin on iOS); tests pass a MockEngine.
+ * One HttpClient for the app. `engine = null` picks the platform engine (OkHttp / Darwin); tests
+ * pass a MockEngine. With [session], requests carry the access token and a 401 triggers exactly one
+ * refresh (Ktor's bearer provider serialises concurrent refreshes) before the request is retried.
  */
-fun createHttpClient(baseUrl: String, engine: HttpClientEngine? = null): HttpClient {
-    val config: io.ktor.client.HttpClientConfig<*>.() -> Unit = {
+fun createHttpClient(baseUrl: String, engine: HttpClientEngine? = null, session: SessionHooks? = null): HttpClient {
+    val config: HttpClientConfig<*>.() -> Unit = {
         expectSuccess = false
         install(ContentNegotiation) { json(ApiJson) }
         install(HttpTimeout) {
@@ -27,6 +49,38 @@ fun createHttpClient(baseUrl: String, engine: HttpClientEngine? = null): HttpCli
             requestTimeoutMillis = 30_000
         }
         defaultRequest { url(baseUrl) }
+        if (session != null) {
+            install(Auth) {
+                bearer {
+                    loadTokens { session.currentTokens() }
+                    // Send the token up front on authenticated routes; never on the public auth endpoints.
+                    sendWithoutRequest { req ->
+                        val path = req.url.pathSegments.joinToString("/")
+                        !path.contains("v1/auth/") || path.endsWith("v1/auth/logout")
+                    }
+                    refreshTokens {
+                        val old = oldTokens?.refreshToken ?: return@refreshTokens null
+                        val response = client.post("v1/auth/refresh") {
+                            markAsRefreshTokenRequest()
+                            contentType(ContentType.Application.Json)
+                            setBody(RefreshRequest(old))
+                        }
+                        when {
+                            response.status.isSuccess() -> {
+                                val s = response.body<SessionDto>()
+                                session.tokensRefreshed(s.accessToken, s.refreshToken)
+                                BearerTokens(s.accessToken, s.refreshToken)
+                            }
+                            response.status == HttpStatusCode.Unauthorized -> {
+                                session.sessionEnded()
+                                null
+                            }
+                            else -> null // transient: keep the session, this request fails
+                        }
+                    }
+                }
+            }
+        }
     }
     return if (engine != null) HttpClient(engine, config) else HttpClient(config)
 }

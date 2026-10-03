@@ -16,8 +16,11 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v6
-      - name: Shared unit tests (JVM host)
-        run: ./gradlew :shared:testAndroidHostTest --console=plain
+      - name: Shared unit, contract and screenshot tests (JVM host + Robolectric)
+        run: ./gradlew :shared:testAndroidHostTest :shared:verifyRoborazziAndroidHostTest --console=plain
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: roborazzi-diffs, path: apps/mobile/shared/build/outputs/roborazzi, retention-days: 7 }
       - name: Assemble debug APK
         run: ./gradlew :androidApp:assembleDebug --console=plain
       - uses: actions/upload-artifact@v7

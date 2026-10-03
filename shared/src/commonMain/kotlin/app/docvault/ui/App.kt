@@ -1,5 +1,6 @@
 package app.docvault.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -11,6 +12,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.docvault.data.auth.AuthRepository
+import app.docvault.data.auth.AuthState
+import app.docvault.ui.auth.AuthFlow
+import app.docvault.ui.screens.SignOutRow
+import org.koin.compose.koinInject
 import app.docvault.ui.components.AdaptiveNavigationBar
 import app.docvault.ui.components.NavItem
 import app.docvault.ui.icons.DvIcons
@@ -35,6 +42,18 @@ private val tabs = listOf(
 @Composable
 fun App() {
     DocVaultTheme {
+        val auth = koinInject<AuthRepository>()
+        val state by auth.state.collectAsStateWithLifecycle()
+        when (state) {
+            AuthState.SignedOut -> AuthFlow()
+            is AuthState.SignedIn -> MainShell()
+        }
+    }
+}
+
+@Composable
+private fun MainShell() {
+    Box(Modifier) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val selected = tabs.indexOfFirst { (_, route) -> entry?.destination?.hasRoute(route::class) == true }
@@ -65,6 +84,7 @@ fun App() {
                 composable<ProfileRoute> {
                     PlaceholderScreen("Profile", DvIcons.Profile, "Your account and privacy settings.") {
                         DiagnosticsRow()
+                        SignOutRow()
                     }
                 }
             }

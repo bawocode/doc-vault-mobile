@@ -1,0 +1,12 @@
+{
+  "id": "0192a3b4-0000-7000-8000-00000000000a",
+  "email": "bawo@example.com",
+  "displayName": null,
+  "plan": "free",
+  "storageUsedBytes": 0,
+  "storageQuotaBytes": null,
+  "documentCount": 0,
+  "researchNoteCount": 0,
+  "signInMethods": ["email"],
+  "settings": { "notifications": { "documentReady": true } }
+}

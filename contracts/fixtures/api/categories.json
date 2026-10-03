@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "id": "0192a3b4-0000-7000-8000-0000000000c0", "name": "Work", "colorKey": "work", "iconKey": "briefcase", "parentId": null, "sortOrder": 0, "documentCount": 0 },
+    { "id": "0192a3b4-0000-7000-8000-0000000000c9", "name": "Atlas", "colorKey": "work", "iconKey": "folder", "parentId": "0192a3b4-0000-7000-8000-0000000000c0", "sortOrder": 4, "documentCount": 0 }
+  ]
+}

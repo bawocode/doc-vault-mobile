@@ -1,0 +1,1 @@
+{ "error": { "code": "CODE_INVALID", "message": "That code didn't work. Check the latest email or send a new code.", "details": { "attemptsRemaining": 3 }, "requestId": "4f3c2a1e-6d1b-4c55-9a7e-0b6f8f2c9d11" } }

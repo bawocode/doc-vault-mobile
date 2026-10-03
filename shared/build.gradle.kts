@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinxSerialization)
+    alias(libs.plugins.sqldelight)
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -24,7 +26,8 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_17 }
         androidResources { enable = true }
-        withHostTest {}   // JVM unit tests for commonTest on the Android target
+        // JVM unit tests (commonTest + androidHostTest) incl. Robolectric screenshot tests.
+        withHostTest { isIncludeAndroidResources = true }
     }
 
     sourceSets {
@@ -53,6 +56,20 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.kermit)
+            implementation(libs.ktor.client.auth)
+            implementation(libs.sqldelight.runtime)
+            implementation(libs.sqldelight.coroutines)
+            // One SQLite everywhere: androidx bundled SQLite (FTS5, ADR-0011) via the SQLDelight bridge.
+            implementation(libs.sqldelight.androidx.driver)
+            implementation(libs.androidx.sqlite.bundled)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.junit)
+            implementation(libs.robolectric)
+            implementation(libs.roborazzi)
+            implementation(libs.roborazzi.compose)
+            implementation(libs.compose.ui.test.junit4)
+            implementation(libs.compose.ui.test.manifest)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -64,4 +81,21 @@ kotlin {
 
 dependencies {
     "androidRuntimeClasspath"(libs.compose.uiTooling)
+}
+
+sqldelight {
+    databases {
+        create("DocVaultDatabase") {
+            packageName.set("app.docvault.db")
+            generateAsync.set(true) // required by the androidx-driver bridge; queries are suspend
+            // The schema targets the bundled SQLite (3.50) on every platform, incl. FTS5.
+            dialect(libs.sqldelight.dialect)
+        }
+    }
+}
+
+roborazzi {
+    // Golden images live next to the tests; `recordRoborazziAndroidHostTest` updates them,
+    // `verifyRoborazziAndroidHostTest` fails on visual changes.
+    outputDir.set(file("src/androidHostTest/screenshots"))
 }

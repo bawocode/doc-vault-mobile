@@ -28,6 +28,7 @@ import app.docvault.ui.theme.DocVaultTheme
 import app.docvault.ui.theme.DvRadius
 import app.docvault.ui.theme.DvSize
 import app.docvault.ui.theme.DvSpace
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -92,4 +93,25 @@ fun DiagnosticsRow() {
         Text(label, style = DocVaultTheme.type.bodySmall, color = tint.content, modifier = Modifier.weight(1f))
         TextButton(onClick = vm::refresh) { Text("Check again", style = DocVaultTheme.type.label) }
     }
+}
+
+/** Profile footer (SCR-p38 "Sign out"): best-effort server logout, then a full local wipe. */
+@Composable
+fun SignOutRow() {
+    val auth = koinInject<app.docvault.data.auth.AuthRepository>()
+    val state by auth.state.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val email = (state as? app.docvault.data.auth.AuthState.SignedIn)?.email ?: return
+    Text(
+        "Signed in as $email",
+        style = DocVaultTheme.type.meta,
+        color = DocVaultTheme.colors.textSecondary,
+        modifier = Modifier.padding(bottom = DvSpace.s2),
+    )
+    app.docvault.ui.components.DvButton(
+        label = "Sign out",
+        onClick = { scope.launch { auth.signOut() } },
+        variant = app.docvault.ui.components.ButtonVariant.Secondary,
+        modifier = Modifier.padding(bottom = DvSpace.s4),
+    )
 }

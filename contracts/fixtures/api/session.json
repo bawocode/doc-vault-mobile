@@ -1,0 +1,7 @@
+{
+  "accessToken": "eyJhbGciOiJFZERTQSIsImtpZCI6ImstMjAyNi0xMC0wMyIsInR5cCI6IkpXVCJ9.e30.c2lnbmF0dXJl",
+  "accessTokenExpiresAt": "2026-10-03T12:15:00.000Z",
+  "refreshToken": "nT3x0kE9vB0w8qJ1mZt6Xc2sYh5Lr4Pd7Ua9Ki1Ow3Q",
+  "user": { "id": "0192a3b4-0000-7000-8000-00000000000a", "email": "bawo@example.com" },
+  "isNewUser": true
+}

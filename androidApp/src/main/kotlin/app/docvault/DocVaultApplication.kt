@@ -1,11 +1,11 @@
 package app.docvault
 
 import android.app.Application
-import app.docvault.di.initKoin
+import app.docvault.di.initKoinAndroid
 
 class DocVaultApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        initKoin(apiBaseUrl = BuildConfig.API_BASE_URL, isDebug = BuildConfig.DEBUG)
+        initKoinAndroid(this, BuildConfig.API_BASE_URL, BuildConfig.DEBUG, BuildConfig.VERSION_NAME)
     }
 }

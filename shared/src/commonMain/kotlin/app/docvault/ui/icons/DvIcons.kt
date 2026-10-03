@@ -22,6 +22,30 @@ object DvIcons {
     val AskFilled = icon("AskFilled", filled = true) { askShape() }
     val Profile = icon("Profile", filled = false) { profileShape() }
     val ProfileFilled = icon("ProfileFilled", filled = true) { profileShape() }
+    val Alert = icon("Alert", filled = false) { circleWithMark(exclamation = true) }
+    val Info = icon("Info", filled = false) { circleWithMark(exclamation = false) }
+    val Back = icon("Back", filled = false) { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }
+    val Search = icon("Search", filled = false) {
+        moveTo(11f, 4f); arcToRelative(7f, 7f, 0f, true, true, 0f, 14f); arcToRelative(7f, 7f, 0f, true, true, 0f, -14f); close()
+        moveTo(16f, 16f); lineTo(20f, 20f)
+    }
+    val Summary = icon("Summary", filled = false) { moveTo(5f, 7f); lineTo(19f, 7f); moveTo(5f, 12f); lineTo(19f, 12f); moveTo(5f, 17f); lineTo(14f, 17f) }
+    val Lock = icon("Lock", filled = false) {
+        moveTo(6f, 11f); lineTo(18f, 11f); lineTo(18f, 20f); lineTo(6f, 20f); close()
+        moveTo(8.5f, 11f); lineTo(8.5f, 8f); arcToRelative(3.5f, 3.5f, 0f, false, true, 7f, 0f); lineTo(15.5f, 11f)
+    }
+    val Document = icon("Document", filled = false) {
+        moveTo(7f, 3f); lineTo(14f, 3f); lineTo(18f, 7f); lineTo(18f, 21f); lineTo(7f, 21f); close()
+        moveTo(14f, 3f); lineTo(14f, 7f); lineTo(18f, 7f)
+        moveTo(10f, 12f); lineTo(15f, 12f); moveTo(10f, 16f); lineTo(15f, 16f)
+    }
+}
+
+// Circle with "!" (alert) or "i" (info).
+private fun PathBuilder.circleWithMark(exclamation: Boolean) {
+    moveTo(12f, 3f); arcToRelative(9f, 9f, 0f, true, true, 0f, 18f); arcToRelative(9f, 9f, 0f, true, true, 0f, -18f); close()
+    if (exclamation) { moveTo(12f, 7.5f); lineTo(12f, 13f); moveTo(12f, 16.5f); lineTo(12f, 16.6f) }
+    else { moveTo(12f, 11f); lineTo(12f, 16.5f); moveTo(12f, 7.5f); lineTo(12f, 7.6f) }
 }
 
 private fun icon(name: String, filled: Boolean, shape: PathBuilder.() -> Unit): ImageVector =
