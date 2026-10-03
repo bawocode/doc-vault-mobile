@@ -2,7 +2,7 @@ package app.docvault.data.documents
 
 import kotlinx.serialization.Serializable
 
-// DTOs mirror packages/contracts/openapi.json (checked by ContractFixturesTest).
+// DTOs mirror contracts/openapi.json (checked by ContractFixturesTest).
 
 @Serializable data class DocumentFailureDto(val stage: String, val code: String)
 @Serializable data class KeyPointDto(val text: String, val page: Int? = null)

@@ -11,7 +11,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.post
 import kotlinx.serialization.Serializable
 
-// DTOs mirror packages/contracts/openapi.json (checked by ContractFixturesTest).
+// DTOs mirror contracts/openapi.json (checked by ContractFixturesTest).
 @Serializable data class EmailStartRequest(val email: String)
 @Serializable data class DeviceDto(val id: String, val platform: String, val appVersion: String? = null)
 @Serializable data class EmailVerifyRequest(val email: String, val code: String, val device: DeviceDto)

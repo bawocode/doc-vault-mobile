@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 
-/** `document.progress` (packages/contracts/schemas/events.schema.json). */
+/** `document.progress` (contracts/schemas/events.schema.json). */
 @Serializable
 data class DocumentProgress(
     val documentId: String,
