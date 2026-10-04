@@ -18,3 +18,5 @@ local.properties
 .kotlin/
 xcuserdata/
 DerivedData/
+# Stage 3 evidence: holds tokens for a local test user; never commit
+androidApp/src/androidTest/assets/p1exit-manifest.json

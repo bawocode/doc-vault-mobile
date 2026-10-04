@@ -16,6 +16,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlin.test)
+    // Stage 3 evidence tests drive the shared data layer directly (P1 exit, SRCH-1 timing).
+    androidTestImplementation(libs.ktor.client.core)
+    androidTestImplementation(libs.ktor.client.auth)
+    androidTestImplementation(libs.kotlinx.coroutines.core)
+    androidTestImplementation(libs.sqldelight.runtime)
 }
 
 android {
