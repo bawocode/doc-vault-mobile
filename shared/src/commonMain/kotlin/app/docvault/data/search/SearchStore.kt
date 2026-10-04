@@ -31,6 +31,8 @@ interface SearchStore {
     suspend fun cachedDocumentCount(): Long
     suspend fun addRecentSearch(query: String, now: Long)
     suspend fun recentSearches(): List<String>
+    suspend fun wasSuggestionPrompted(documentId: String): Boolean
+    suspend fun markSuggestionPrompted(documentId: String, now: Long)
 }
 
 class SqlSearchStore(private val db: DocVaultDatabase) : SearchStore {
@@ -85,4 +87,11 @@ class SqlSearchStore(private val db: DocVaultDatabase) : SearchStore {
     }
 
     override suspend fun recentSearches(): List<String> = q.recentSearches().awaitAsList()
+
+    override suspend fun wasSuggestionPrompted(documentId: String): Boolean =
+        db.promptsQueries.wasPrompted(documentId).awaitAsOne() > 0
+
+    override suspend fun markSuggestionPrompted(documentId: String, now: Long) {
+        db.promptsQueries.markPrompted(documentId, now)
+    }
 }

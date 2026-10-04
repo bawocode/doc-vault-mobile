@@ -12,6 +12,8 @@ sealed interface LibraryMessage {
     data class DeleteFailed(val title: String) : LibraryMessage
     data class Upload(val outcome: UploadOutcome) : LibraryMessage
     data class ActionFailed(val title: String) : LibraryMessage
+    /** The server refused a category change (e.g. CATEGORY_NAME_TAKEN, CATEGORY_DEPTH). */
+    data class CategoryRefused(val code: String) : LibraryMessage
 }
 
 /**
@@ -64,6 +66,58 @@ class LibraryController(
     suspend fun keepFileOnly(id: String) = act(id) { api.keepFileOnly(id) }
 
     suspend fun detail(id: String): DocumentDetailDto? = runCatching { api.detail(id) }.getOrNull()
+
+    // --- Stage 4: card edits, tags, the categorise sheet, moving documents ------------------------
+
+    /** Inline edits (title / summary / key points); the server marks them user-edited (CARD-5). */
+    suspend fun edit(id: String, request: UpdateDocumentRequest) = act(id) { api.update(id, request) }
+
+    suspend fun addTag(id: String, name: String) = act(id) { api.addTag(id, name) }
+
+    suspend fun removeTag(id: String, tagId: String) = act(id) { api.removeTag(id, tagId) }
+
+    /** The categorise sheet (CAT-7): accept, skip, or change (chosen categories + kept tags). */
+    suspend fun resolveSuggestion(id: String, action: String, categoryIds: List<String>? = null, keepTagIds: List<String>? = null) =
+        act(id) { api.suggestion(id, SuggestionRequest(action, categoryIds, keepTagIds)) }
+
+    /** "Move to category…" (SCR-p36): set-replace the document's categories. */
+    suspend fun setCategories(id: String, categoryIds: List<String>) = act(id) { api.setCategories(id, categoryIds) }
+
+    /** Select mode → Move: adds the chosen categories to every selected document. */
+    suspend fun addToCategories(ids: Collection<String>, categoryIds: List<String>): Int {
+        val results = runCatching { api.bulk(BulkRequest("addCategory", ids.toList(), categoryIds)) }.getOrElse {
+            _messages.emit(LibraryMessage.ActionFailed("${ids.size} documents"))
+            return 0
+        }
+        sync.request()
+        return results.count { it.ok }
+    }
+
+    suspend fun tagSuggestions(prefix: String): List<TagDto> = runCatching { api.tags(prefix) }.getOrDefault(emptyList())
+
+    // --- categories (manage screen). Changes arrive back through sync. ------------------------------
+
+    suspend fun createCategory(name: String, colorKey: String, parentId: String? = null): CategoryDto? =
+        categoryCall(name) { api.createCategory(CreateCategoryRequest(name.trim(), colorKey, "folder", parentId)) }
+
+    suspend fun renameCategory(id: String, name: String) = categoryCall(name) { api.renameCategory(id, name.trim()) }
+
+    suspend fun moveCategory(id: String, parentId: String?) = categoryCall("category") { api.moveCategory(id, parentId) }
+
+    suspend fun mergeCategory(id: String, into: String) = categoryCall("category") { api.mergeCategory(id, into) }
+
+    suspend fun deleteCategory(id: String) = categoryCall("category") { api.deleteCategory(id) }
+
+    suspend fun orderCategories(ids: List<String>) = categoryCall("categories") { api.orderCategories(ids) }
+
+    private suspend fun <T> categoryCall(label: String, call: suspend () -> T): T? = try {
+        call().also { sync.syncNow() }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        val code = (e as? app.docvault.data.remote.ApiException.Http)?.code
+        _messages.emit(if (code != null) LibraryMessage.CategoryRefused(code) else LibraryMessage.ActionFailed(label))
+        null
+    }
 
     /** Sign-out (OFF-8): local rows, staged uploads, cached thumbnails, live hints. */
     suspend fun wipe() {

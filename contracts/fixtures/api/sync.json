@@ -3,7 +3,7 @@
   {
    "id": "0192a3b4-0000-7000-8000-0000000000d1",
    "title": "Lease Agreement — Flat 4B",
-   "titleSource": "filename",
+   "titleSource": "ai",
    "originalFilename": "Lease Agreement — Flat 4B.pdf",
    "fileType": "pdf",
    "mimeType": "application/pdf",
@@ -15,19 +15,35 @@
    "stage": "done",
    "failure": null,
    "ocr": true,
-   "summary": null,
-   "keyPoints": [],
-   "docType": null,
-   "summaryStatus": "pending",
+   "summary": "Twelve-month tenancy for Flat 4B from 1 Sep 2026, rent due on the 1st, deposit held in a protection scheme.",
+   "keyPoints": [
+    {
+     "text": "Rent is due on the 1st of each month",
+     "page": 2
+    },
+    {
+     "text": "Two months' notice to end early",
+     "page": 5
+    }
+   ],
+   "docType": "lease",
+   "summaryStatus": "done",
    "indexStatus": "lexical",
    "categoryIds": [
     "0192a3b4-0000-7000-8000-0000000000c1"
    ],
-   "tags": [],
+   "tags": [
+    {
+     "id": "0192a3b4-0000-7000-8000-0000000000a3",
+     "name": "lease",
+     "source": "ai",
+     "confirmed": false
+    }
+   ],
    "suggestion": {
-    "state": "none",
-    "categoryId": null,
-    "categoryName": null
+    "state": "pending",
+    "categoryId": "0192a3b4-0000-7000-8000-0000000000c1",
+    "categoryName": "Finance"
    },
    "userEdited": {
     "title": false,

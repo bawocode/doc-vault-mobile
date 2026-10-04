@@ -1,6 +1,86 @@
 {
   "components": {
     "schemas": {
+      "AddTagDto": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "BulkActionDto": {
+        "properties": {
+          "action": {
+            "enum": [
+              "delete",
+              "setCategories",
+              "addCategory"
+            ],
+            "type": "string"
+          },
+          "categoryIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "documentIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "action",
+          "documentIds"
+        ],
+        "type": "object"
+      },
+      "BulkResponseDto": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BulkResultDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "BulkResultDto": {
+        "properties": {
+          "error": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ok"
+        ],
+        "type": "object"
+      },
       "CategoryDto": {
         "properties": {
           "colorKey": {
@@ -61,6 +141,23 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "CategoryOrderDto": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
         ],
         "type": "object"
       },
@@ -753,6 +850,23 @@
         ],
         "type": "object"
       },
+      "KeyPointInputDto": {
+        "properties": {
+          "page": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "MeDto": {
         "properties": {
           "displayName": {
@@ -809,6 +923,18 @@
           "researchNoteCount",
           "signInMethods",
           "settings"
+        ],
+        "type": "object"
+      },
+      "MergeCategoryDto": {
+        "properties": {
+          "intoCategoryId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intoCategoryId"
         ],
         "type": "object"
       },
@@ -1101,6 +1227,38 @@
         },
         "type": "object"
       },
+      "SuggestionActionDto": {
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "skip",
+              "change"
+            ],
+            "type": "string"
+          },
+          "categoryIds": {
+            "description": "change: categories to set",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "keepTagIds": {
+            "description": "change: suggested tags to keep (others are removed)",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
       "SuggestionDto": {
         "properties": {
           "categoryId": {
@@ -1165,6 +1323,41 @@
         ],
         "type": "object"
       },
+      "TagDto": {
+        "properties": {
+          "documentCount": {
+            "description": "Documents with this tag",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "documentCount"
+        ],
+        "type": "object"
+      },
+      "TagListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TagDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "TombstoneDto": {
         "properties": {
           "entity": {
@@ -1224,6 +1417,18 @@
       },
       "UpdateDocumentDto": {
         "properties": {
+          "keyPoints": {
+            "items": {
+              "$ref": "#/components/schemas/KeyPointInputDto"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 400,
+            "nullable": true,
+            "type": "string"
+          },
           "title": {
             "maxLength": 200,
             "minLength": 1,
@@ -1608,6 +1813,80 @@
         ]
       }
     },
+    "/v1/categories/{id}/merge": {
+      "post": {
+        "operationId": "CategoriesController_merge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeCategoryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "categories"
+        ]
+      }
+    },
+    "/v1/categories/order": {
+      "put": {
+        "operationId": "CategoriesController_order",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryOrderDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "categories"
+        ]
+      }
+    },
     "/v1/documents/{id}": {
       "delete": {
         "operationId": "DocumentsController_remove",
@@ -1890,6 +2169,139 @@
         ]
       }
     },
+    "/v1/documents/{id}/suggestion": {
+      "post": {
+        "operationId": "DocumentsController_suggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionActionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/tags": {
+      "post": {
+        "operationId": "DocumentsController_addTag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTagDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/tags/{tagId}": {
+      "delete": {
+        "operationId": "DocumentsController_removeTag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tagId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/v1/documents/{id}/thumbnail": {
       "get": {
         "operationId": "DocumentsController_thumbnail",
@@ -1919,6 +2331,42 @@
         "responses": {
           "302": {
             "description": "Redirects to a short-lived signed image URL"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/documents/bulk": {
+      "post": {
+        "operationId": "DocumentsController_bulk",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkActionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkResponseDto"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
@@ -2161,6 +2609,42 @@
         ],
         "tags": [
           "sync"
+        ]
+      }
+    },
+    "/v1/tags": {
+      "get": {
+        "operationId": "TagsController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tags"
         ]
       }
     },

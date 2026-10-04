@@ -181,6 +181,7 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
             s.clearPages()
             s.clearCachedFiles()
             s.clearRecentSearches()
+            db.promptsQueries.clearPrompted()
         }
     }
 

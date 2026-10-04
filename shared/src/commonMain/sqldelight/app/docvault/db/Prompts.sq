@@ -1,0 +1,14 @@
+-- Documents whose categorise sheet has been shown on this phone (CAT-7: offered once, even if dismissed).
+CREATE TABLE suggestion_prompted (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  prompted_at INTEGER NOT NULL
+);
+
+markPrompted:
+INSERT OR REPLACE INTO suggestion_prompted (document_id, prompted_at) VALUES (?, ?);
+
+wasPrompted:
+SELECT count(*) FROM suggestion_prompted WHERE document_id = ?;
+
+clearPrompted:
+DELETE FROM suggestion_prompted;

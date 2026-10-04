@@ -162,3 +162,38 @@ data class DocumentFileDto(
     val viewSizeBytes: Long? = null,
     val layoutVersion: Int? = null,
 )
+
+// --- Stage 4: edits, tags, suggestions, categories, bulk ------------------------------------------
+
+@Serializable data class KeyPointInput(val text: String, val page: Int? = null)
+
+/** PATCH /v1/documents/{id}: only the fields present are changed (and become user-edited, CARD-5). */
+@Serializable
+data class UpdateDocumentRequest(
+    val title: String? = null,
+    val summary: String? = null,
+    val keyPoints: List<KeyPointInput>? = null,
+)
+
+@Serializable data class AddTagRequest(val name: String)
+
+@Serializable
+data class SuggestionRequest(val action: String, val categoryIds: List<String>? = null, val keepTagIds: List<String>? = null)
+
+@Serializable data class SetCategoriesRequest(val categoryIds: List<String>)
+
+@Serializable
+data class BulkRequest(val action: String, val documentIds: List<String>, val categoryIds: List<String>? = null)
+
+@Serializable data class BulkResultDto(val id: String, val ok: Boolean, val error: String? = null)
+@Serializable data class BulkResponseDto(val results: List<BulkResultDto>)
+
+@Serializable
+data class CreateCategoryRequest(val name: String, val colorKey: String, val iconKey: String, val parentId: String? = null)
+
+@Serializable data class RenameCategoryRequest(val name: String)
+@Serializable data class MergeCategoryRequest(val intoCategoryId: String)
+@Serializable data class CategoryOrderRequest(val ids: List<String>)
+
+@Serializable data class TagDto(val id: String, val name: String, val documentCount: Int)
+@Serializable data class TagListDto(val items: List<TagDto>)

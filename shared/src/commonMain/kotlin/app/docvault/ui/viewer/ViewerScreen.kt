@@ -67,7 +67,9 @@ import app.docvault.ui.components.ButtonVariant
 import app.docvault.ui.components.DvBanner
 import app.docvault.ui.components.DvButton
 import app.docvault.ui.icons.DvIcons
+import app.docvault.ui.library.CategoriseSheet
 import app.docvault.ui.library.LibraryCopy
+import androidx.compose.runtime.mutableStateOf
 import app.docvault.ui.theme.DocVaultTheme
 import app.docvault.ui.theme.DvRadius
 import app.docvault.ui.theme.DvSpace
@@ -84,6 +86,13 @@ import kotlin.math.roundToInt
 fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val find by vm.find.collectAsStateWithLifecycle()
+    val liveDoc by vm.doc.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val autoCategorise by vm.autoCategorise.collectAsStateWithLifecycle()
+    var summaryOpen by remember { mutableStateOf(false) }
+    var categoriseOpen by remember { mutableStateOf(false) }
+    var jumpTo by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(autoCategorise) { if (autoCategorise) { categoriseOpen = true; vm.categoriseShown() } }
     val c = DocVaultTheme.colors
     Column(Modifier.fillMaxSize().background(c.bgCanvas)) {
         val doc = when (val s = state) {
@@ -99,7 +108,7 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit) {
         Box(Modifier.weight(1f)) {
             when (val s = state) {
                 is ViewerState.Loading -> LoadingState(s)
-                is ViewerState.Ready -> Pages(s, vm.target, find)
+                is ViewerState.Ready -> Pages(s, vm.target, find, jumpTo, onSummary = { summaryOpen = true }.takeIf { liveDoc != null })
                 is ViewerState.NotOnPhone -> NotOnPhoneState(s.doc, onRetry = { vm.retry() })
                 is ViewerState.Unsupported -> UnsupportedState(s.doc)
                 is ViewerState.Failed -> Message(
@@ -108,6 +117,19 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit) {
                 ) { DvButton("Try again", { vm.retry() }, fullWidth = false) }
             }
         }
+    }
+    val d = liveDoc
+    if (summaryOpen && d != null) {
+        SummarySheet(d, onOpenPage = { jumpTo = it; summaryOpen = false }, onSave = vm::edit, onAddTag = vm::addTag, onRemoveTag = vm::removeTag, onDismiss = { summaryOpen = false })
+    }
+    if (categoriseOpen && d != null && d.suggestion?.state == "pending") {
+        CategoriseSheet(
+            d, categories,
+            onAccept = { vm.resolveSuggestion("accept"); categoriseOpen = false },
+            onChange = { cats, keep -> vm.resolveSuggestion("change", cats, keep); categoriseOpen = false },
+            onSkip = { vm.resolveSuggestion("skip"); categoriseOpen = false },
+            onDismiss = { categoriseOpen = false },
+        )
     }
 }
 
@@ -165,7 +187,7 @@ private fun FindBar(find: FindState, onQuery: (String) -> Unit, onPrev: () -> Un
 }
 
 @Composable
-private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState) {
+private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState, jumpTo: Int?, onSummary: (() -> Unit)?) {
     val c = DocVaultTheme.colors
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -173,6 +195,7 @@ private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState) {
     // Open at the target page (VIEW-1); follow the active find match.
     LaunchedEffect(Unit) { list.scrollToItem((target.page - 1).coerceIn(0, pageCount - 1)) }
     LaunchedEffect(find.current) { find.current?.let { list.animateScrollToItem(it.page - 1) } }
+    LaunchedEffect(jumpTo) { jumpTo?.let { list.animateScrollToItem((it - 1).coerceIn(0, pageCount - 1)) } }
     var sliderValue by remember { mutableFloatStateOf((target.page - 1).toFloat()) }
     LaunchedEffect(list) {
         snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { sliderValue = it.toFloat() }
@@ -199,12 +222,15 @@ private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState) {
         }
         // Footer: "Page 7 of 12" + slider to jump (SCR-p22).
         Column(Modifier.fillMaxWidth().background(c.bgSurface).navigationBarsPadding().padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Page ${sliderValue.roundToInt() + 1} of $pageCount",
                 style = DocVaultTheme.type.meta.tabular(),
                 color = c.textSecondary,
-                modifier = Modifier.semantics { contentDescription = "Page ${sliderValue.roundToInt() + 1} of $pageCount" },
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Page ${sliderValue.roundToInt() + 1} of $pageCount" },
             )
+            onSummary?.let { TextButton(onClick = it) { Text("Summary", style = DocVaultTheme.type.label) } }
+            }
             if (pageCount > 1) {
                 Slider(
                     value = sliderValue,

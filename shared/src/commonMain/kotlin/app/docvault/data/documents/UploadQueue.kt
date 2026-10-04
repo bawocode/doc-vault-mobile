@@ -124,7 +124,9 @@ class UploadQueue(
                     sizeBytes = upload.sizeBytes,
                     sha256 = upload.sha256,
                     pageCount = upload.pageCount,
-                    title = upload.title,
+                    // Only a title the user typed is sent; otherwise the server derives it from the filename
+                    // (title_source=filename), so the summary can replace it with a better one.
+                    title = upload.title.takeIf { it != upload.filename.substringBeforeLast('.') },
                     categoryIds = upload.categoryIds.ifEmpty { null },
                 ),
             )

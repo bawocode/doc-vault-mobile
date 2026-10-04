@@ -14,5 +14,7 @@
   "upload-complete.json": "CompleteUploadResponseDto",
   "document-detail.json": "DocumentDetailDto",
   "search-lexical.json": "SearchResponseDto",
-  "document-file.json": "DocumentFileDto"
+  "document-file.json": "DocumentFileDto",
+  "tags.json": "TagListDto",
+  "bulk-response.json": "BulkResponseDto"
 }

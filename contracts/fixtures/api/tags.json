@@ -1,0 +1,14 @@
+{
+ "items": [
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000a1",
+   "name": "invoice",
+   "documentCount": 3
+  },
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000a2",
+   "name": "insurance",
+   "documentCount": 1
+  }
+ ]
+}

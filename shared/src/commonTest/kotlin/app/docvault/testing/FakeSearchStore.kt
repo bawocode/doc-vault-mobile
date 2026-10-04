@@ -24,4 +24,7 @@ class FakeSearchStore : SearchStore {
     override suspend fun cachedDocumentCount() = files.size.toLong()
     override suspend fun addRecentSearch(query: String, now: Long) { recent.remove(query); recent.addFirst(query); while (recent.size > 5) recent.removeLast() }
     override suspend fun recentSearches() = recent.toList()
+    val prompted = mutableSetOf<String>()
+    override suspend fun wasSuggestionPrompted(documentId: String) = documentId in prompted
+    override suspend fun markSuggestionPrompted(documentId: String, now: Long) { prompted += documentId }
 }

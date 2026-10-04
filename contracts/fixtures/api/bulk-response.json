@@ -1,0 +1,14 @@
+{
+ "results": [
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000d1",
+   "ok": true,
+   "error": null
+  },
+  {
+   "id": "0192a3b4-0000-7000-8000-00000000dead",
+   "ok": false,
+   "error": "DOCUMENT_NOT_FOUND"
+  }
+ ]
+}

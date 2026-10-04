@@ -21,6 +21,10 @@ import app.docvault.ui.library.LibraryScreen
 import app.docvault.ui.library.ProvideThumbnails
 import app.docvault.data.documents.Thumbnails
 import app.docvault.ui.search.SearchScreen
+import app.docvault.ui.categories.CategoriesScreen
+import app.docvault.ui.categories.CategoryKey
+import app.docvault.ui.categories.CategoryScreen
+import app.docvault.ui.categories.ManageCategoriesScreen
 import app.docvault.ui.search.SearchViewModel
 import app.docvault.ui.viewer.ViewerScreen
 import app.docvault.ui.viewer.ViewerTarget
@@ -48,6 +52,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object AskRoute
 @Serializable data object ProfileRoute
 @Serializable data object SearchRoute
+@Serializable data class CategoryRoute(val categoryId: String? = null)
+@Serializable data object ManageCategoriesRoute
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
 @Serializable data class ViewerRoute(
     val documentId: String,
@@ -104,8 +110,10 @@ private fun Shell() {
     Box(Modifier) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
-        val selected = tabs.indexOfFirst { (_, route) -> entry?.destination?.hasRoute(route::class) == true }
-            .coerceAtLeast(0)
+        val dest = entry?.destination
+        // A category's page and the manage screen belong to the Categories tab.
+        val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 1
+        else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let { it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) } == true
         Scaffold(
@@ -134,8 +142,12 @@ private fun Shell() {
                     ViewerScreen(koinViewModel<ViewerViewModel>(parameters = { parametersOf(target) }), onBack = { nav.popBackStack() })
                 }
                 composable<CategoriesRoute> {
-                    PlaceholderScreen("Categories", DvIcons.Categories, "Organise documents into categories.")
+                    CategoriesScreen(koinViewModel(), onOpen = { nav.navigate(CategoryRoute(it.id)) }, onEdit = { nav.navigate(ManageCategoriesRoute) })
                 }
+                composable<CategoryRoute> { e ->
+                    CategoryScreen(koinViewModel(), CategoryKey(e.toRoute<CategoryRoute>().categoryId), onOpen = { nav.navigate(it.route()) }, onBack = { nav.popBackStack() })
+                }
+                composable<ManageCategoriesRoute> { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) }
                 composable<AskRoute> {
                     PlaceholderScreen("Ask", DvIcons.Ask, "Ask questions about your documents.")
                 }

@@ -22,7 +22,7 @@ data class LibraryState(
     val selected: Set<String> = emptySet(),
 )
 
-class LibraryViewModel(private val controller: LibraryController, store: LibraryStore) : ViewModel() {
+class LibraryViewModel(private val controller: LibraryController, private val store: LibraryStore) : ViewModel() {
     private val selection = MutableStateFlow<Set<String>?>(null) // null = not in Select mode
 
     private val cards = combine(
@@ -59,4 +59,17 @@ class LibraryViewModel(private val controller: LibraryController, store: Library
     fun resume(id: String) = viewModelScope.launch { controller.uploads.resume(id) }
 
     suspend fun detail(id: String): DocumentDetailDto? = controller.detail(id)
+
+    val categories = store.categories().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    suspend fun document(id: String) = store.document(id)
+
+    fun resolveSuggestion(id: String, action: String, categoryIds: List<String>? = null, keepTagIds: List<String>? = null) =
+        viewModelScope.launch { controller.resolveSuggestion(id, action, categoryIds, keepTagIds) }
+
+    fun setCategories(id: String, categoryIds: List<String>) = viewModelScope.launch { controller.setCategories(id, categoryIds) }
+
+    fun addToCategories(ids: Collection<String>, categoryIds: List<String>) {
+        stopSelecting()
+        viewModelScope.launch { controller.addToCategories(ids, categoryIds) }
+    }
 }

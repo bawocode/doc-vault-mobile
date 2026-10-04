@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.prepareGet
@@ -20,6 +21,8 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.ByteArrayContent
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** `/v1/sync`, `/v1/documents/...` and `/v1/uploads/...` (api-contract.md §4–5). */
 class DocumentsApi(private val client: HttpClient, private val transfer: HttpClient) {
@@ -116,6 +119,50 @@ class DocumentsApi(private val client: HttpClient, private val transfer: HttpCli
     suspend fun opened(id: String) {
         apiCall { client.post("v1/documents/$id/opened") }
     }
+
+    // --- Stage 4: card edits, tags, suggestions, categories ---------------------------------------
+
+    suspend fun update(id: String, request: UpdateDocumentRequest): DocumentDto =
+        apiCall { client.patch("v1/documents/$id") { jsonBody(request) } }.bodyOrThrow()
+
+    suspend fun addTag(id: String, name: String): DocumentDto =
+        apiCall { client.post("v1/documents/$id/tags") { jsonBody(AddTagRequest(name)) } }.bodyOrThrow()
+
+    suspend fun removeTag(id: String, tagId: String): DocumentDto =
+        apiCall { client.delete("v1/documents/$id/tags/$tagId") }.bodyOrThrow()
+
+    suspend fun suggestion(id: String, request: SuggestionRequest): DocumentDto =
+        apiCall { client.post("v1/documents/$id/suggestion") { jsonBody(request) } }.bodyOrThrow()
+
+    suspend fun setCategories(id: String, categoryIds: List<String>): DocumentDto =
+        apiCall { client.put("v1/documents/$id/categories") { jsonBody(SetCategoriesRequest(categoryIds)) } }.bodyOrThrow()
+
+    suspend fun bulk(request: BulkRequest): List<BulkResultDto> =
+        apiCall { client.post("v1/documents/bulk") { jsonBody(request) } }.bodyOrThrow<BulkResponseDto>().results
+
+    suspend fun createCategory(request: CreateCategoryRequest): CategoryDto =
+        apiCall { client.post("v1/categories") { jsonBody(request) } }.bodyOrThrow()
+
+    suspend fun renameCategory(id: String, name: String): CategoryDto =
+        apiCall { client.patch("v1/categories/$id") { jsonBody(RenameCategoryRequest(name)) } }.bodyOrThrow()
+
+    suspend fun moveCategory(id: String, parentId: String?): CategoryDto =
+        // Explicit null = top level (the shared Json omits nulls, which would mean "no change").
+        apiCall { client.patch("v1/categories/$id") { jsonBody(buildJsonObject { put("parentId", parentId) }) } }.bodyOrThrow()
+
+    suspend fun deleteCategory(id: String) {
+        apiCall { client.delete("v1/categories/$id") }
+    }
+
+    suspend fun mergeCategory(id: String, intoCategoryId: String): CategoryDto =
+        apiCall { client.post("v1/categories/$id/merge") { jsonBody(MergeCategoryRequest(intoCategoryId)) } }.bodyOrThrow()
+
+    suspend fun orderCategories(ids: List<String>) {
+        apiCall { client.put("v1/categories/order") { jsonBody(CategoryOrderRequest(ids)) } }
+    }
+
+    suspend fun tags(query: String): List<TagDto> =
+        apiCall { client.get("v1/tags") { parameter("query", query) } }.bodyOrThrow<TagListDto>().items
 
     // --- uploads -----------------------------------------------------------------------------------
 

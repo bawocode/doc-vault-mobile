@@ -29,6 +29,7 @@ object LibraryCopy {
     fun fileLabel(fileType: String) = when (fileType) { "pdf" -> "PDF"; "docx" -> "DOCX"; else -> "FILE" }
     fun kindName(fileType: String) = when (fileType) { "pdf" -> "PDF"; "docx" -> "Word"; else -> "File" }
     fun pages(n: Int) = if (n == 1) "1 page" else "$n pages"
+    fun tagCount(n: Int) = if (n == 1) "1 tag" else "$n tags"
 
     fun size(bytes: Long): String = when {
         bytes >= 1_000_000_000 -> "${oneDecimal(bytes / 1e9)} GB"
@@ -104,6 +105,12 @@ object LibraryCopy {
         } else {
             Failure("Couldn't read this file", "Something went wrong while reading it. Try again in a moment.", canRetry = true, canKeepFile = true)
         }
+    }
+
+    fun categoryRefused(code: String) = when (code) {
+        "CATEGORY_NAME_TAKEN" -> "You already have a category with that name."
+        "CATEGORY_DEPTH" -> "Categories can only be nested one level deep."
+        else -> "Couldn't change that category. Try again."
     }
 
     /** "Reading the text" etc. from live hints (events.schema.json `detail`). */

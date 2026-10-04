@@ -68,6 +68,7 @@ class UploadQueueTest {
         api.routes["POST /v1/uploads"] = { req ->
             val body = api.bodyOf(req)
             assertTrue(""""categoryIds":["c1"]""" in body && """"documentId":"d1"""" in body, body)
+            assertTrue(""""title"""" !in body, "a filename-derived title is not sent as a user title: $body")
             respond("""{"status":"upload","documentId":"d1","uploadId":"u1","partSize":5,"partCount":3,"parts":${parts(1, 2, 3)}}""", HttpStatusCode.Created, FakeApi.JSON)
         }
         api.routes["POST /v1/uploads/u1/complete"] = { respond(completed(), HttpStatusCode.OK, FakeApi.JSON) }

@@ -62,6 +62,8 @@ data class CardActions(
     val onResume: (String) -> Unit = {},
     val onRetry: (String) -> Unit = {},
     val onKeepFile: (String) -> Unit = {},
+    val onReview: (CardModel) -> Unit = {},
+    val onMove: (CardModel) -> Unit = {},
 )
 
 /**
@@ -131,6 +133,16 @@ fun DocumentCard(
             StateArea(card, actions, enabled = !selecting)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (card is CardModel.Ready || card is CardModel.Processing || card is CardModel.Failed) {
+                DropdownMenuItem(
+                    text = { Text("Move to category…") },
+                    leadingIcon = { Icon(DvIcons.Folder, contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        actions.onMove(card)
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Delete…", color = c.statusError) },
                 leadingIcon = { Icon(DvIcons.Trash, contentDescription = null, tint = c.statusError) },
@@ -217,6 +229,45 @@ private fun StateArea(card: CardModel, actions: CardActions, enabled: Boolean) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = DvSpace.s2),
                 )
+            }
+            if (card.keyPoints.isNotEmpty()) {
+                Column(Modifier.padding(top = DvSpace.s2), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    card.keyPoints.forEach { point ->
+                        Row {
+                            Text("•", style = DocVaultTheme.type.bodySmall, color = c.textSecondary, modifier = Modifier.padding(end = DvSpace.s2))
+                            Text(point, style = DocVaultTheme.type.bodySmall, color = c.textBody, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            if (card.tags.isNotEmpty()) {
+                Row(Modifier.padding(top = DvSpace.s2), horizontalArrangement = Arrangement.spacedBy(DvSpace.s1)) {
+                    card.tags.take(4).forEach { tag ->
+                        Text(
+                            tag,
+                            style = DocVaultTheme.type.label,
+                            color = c.textBody,
+                            maxLines = 1,
+                            modifier = Modifier.background(c.bgSubtle, RoundedCornerShape(DvRadius.pill)).padding(horizontal = DvSpace.s2, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            if (card.reviewPending && enabled) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = DvSpace.s3)
+                        .background(c.brandTint, RoundedCornerShape(DvRadius.md))
+                        .padding(start = DvSpace.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        card.suggestedCategory?.let { "File this under $it?" } ?: "Review suggested tags",
+                        style = DocVaultTheme.type.bodySmall,
+                        color = c.brandPressed,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DvButton("Review", { actions.onReview(card) }, variant = ButtonVariant.Tertiary, height = DvSize.controlSmall, fullWidth = false)
+                }
             }
         }
     }

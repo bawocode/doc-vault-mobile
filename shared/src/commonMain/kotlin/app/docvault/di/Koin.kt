@@ -20,6 +20,7 @@ import app.docvault.data.search.SearchStore
 import app.docvault.data.search.SqlSearchStore
 import app.docvault.data.viewer.DocumentCache
 import app.docvault.ui.search.SearchViewModel
+import app.docvault.ui.categories.CategoriesViewModel
 import app.docvault.ui.viewer.ViewerTarget
 import app.docvault.ui.viewer.ViewerViewModel
 import org.koin.core.module.dsl.viewModel
@@ -79,7 +80,8 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::LibraryViewModel)
     viewModelOf(::AddPickerViewModel)
     viewModelOf(::SearchViewModel)
-    viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get()) }
+    viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get()) }
+    viewModelOf(::CategoriesViewModel)
 }
 
 /** Called once from Application.onCreate (Android) and the iOS App initialiser. */

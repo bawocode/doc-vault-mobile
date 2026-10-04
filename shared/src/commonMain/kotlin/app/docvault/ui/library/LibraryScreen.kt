@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.docvault.data.documents.DocumentDto
 import app.docvault.data.documents.LibraryMessage
 import app.docvault.data.documents.UploadOutcome
 import app.docvault.platform.rememberDocumentPicker
@@ -75,6 +76,10 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
     var addSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<List<CardModel>?>(null) }
     var detailOf by remember { mutableStateOf<CardModel.Processing?>(null) }
+    var reviewOf by remember { mutableStateOf<DocumentDto?>(null) }
+    var moveOf by remember { mutableStateOf<DocumentDto?>(null) }
+    var moveSelected by remember { mutableStateOf<Set<String>?>(null) }
+    val allCategories by vm.categories.collectAsStateWithLifecycle()
     var refreshing by remember { mutableStateOf(false) }
     val launchPicker = rememberDocumentPicker { picked -> if (picked.isNotEmpty()) picker.add(picked) }
 
@@ -84,6 +89,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                 is LibraryMessage.Deleted -> snackbar.showSnackbar("\"${m.title}\" deleted")
                 is LibraryMessage.DeleteFailed -> snackbar.showSnackbar("Couldn't delete \"${m.title}\". Check your connection and try again.", duration = SnackbarDuration.Long)
                 is LibraryMessage.ActionFailed -> snackbar.showSnackbar("Couldn't update \"${m.title}\". Try again.")
+                is LibraryMessage.CategoryRefused -> snackbar.showSnackbar(LibraryCopy.categoryRefused(m.code))
                 is LibraryMessage.Upload -> when (val o = m.outcome) {
                     is UploadOutcome.Duplicate -> snackbar.showSnackbar("\"${o.title}\" is already in your library")
                     is UploadOutcome.Failed -> snackbar.showSnackbar("Couldn't upload \"${o.title}\"", duration = SnackbarDuration.Long)
@@ -105,15 +111,21 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
         onResume = vm::resume,
         onRetry = vm::retry,
         onKeepFile = vm::keepFileOnly,
+        onReview = { card -> scope.launch { reviewOf = vm.document(card.id) } },
+        onMove = { card -> scope.launch { moveOf = vm.document(card.id) } },
     )
     val c = DocVaultTheme.colors
 
     run {
         Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
             Column(Modifier.fillMaxSize()) {
-                Header(state, onSelect = vm::startSelecting, onCancel = vm::stopSelecting, onDelete = {
-                    confirmDelete = state.cards.filter { it.id in state.selected }
-                })
+                Header(
+                    state,
+                    onSelect = vm::startSelecting,
+                    onCancel = vm::stopSelecting,
+                    onDelete = { confirmDelete = state.cards.filter { it.id in state.selected } },
+                    onMove = { moveSelected = state.selected },
+                )
                 if (!state.selecting && state.cards.isNotEmpty()) SearchBar(onSearch)
                 if (state.offline) {
                     DvBanner("You're offline.", "Browsing still works; uploads wait for a connection.", BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
@@ -193,13 +205,28 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
             vm.delete(targets.map { it.id })
         })
     }
+    reviewOf?.let { doc ->
+        CategoriseSheet(
+            doc, allCategories,
+            onAccept = { vm.resolveSuggestion(doc.id, "accept"); reviewOf = null },
+            onChange = { cats, keep -> vm.resolveSuggestion(doc.id, "change", cats, keep); reviewOf = null },
+            onSkip = { vm.resolveSuggestion(doc.id, "skip"); reviewOf = null },
+            onDismiss = { reviewOf = null },
+        )
+    }
+    moveOf?.let { doc ->
+        MoveToCategorySheet(doc.title, doc.categoryIds.toSet(), allCategories, onSave = { vm.setCategories(doc.id, it); moveOf = null }, onDismiss = { moveOf = null })
+    }
+    moveSelected?.let { ids ->
+        MoveToCategorySheet(LibraryCopy.count(ids.size), emptySet(), allCategories, onSave = { vm.addToCategories(ids, it); moveSelected = null }, onDismiss = { moveSelected = null })
+    }
     detailOf?.let { card ->
         ProcessingDetailSheet(card, load = vm::detail, onDismiss = { detailOf = null })
     }
 }
 
 @Composable
-private fun Header(state: LibraryState, onSelect: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit) {
+private fun Header(state: LibraryState, onSelect: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit, onMove: () -> Unit) {
     val c = DocVaultTheme.colors
     Row(
         Modifier.fillMaxWidth().padding(start = DvSpace.pageInset, end = DvSpace.s2, top = DvSpace.s6, bottom = DvSpace.s2),
@@ -219,6 +246,7 @@ private fun Header(state: LibraryState, onSelect: () -> Unit, onCancel: () -> Un
         when {
             state.selecting -> {
                 TextButton(onClick = onCancel) { Text(LibraryCopy.CANCEL, style = DocVaultTheme.type.section) }
+                TextButton(onClick = onMove, enabled = state.selected.isNotEmpty()) { Text("Move", style = DocVaultTheme.type.section) }
                 TextButton(onClick = onDelete, enabled = state.selected.isNotEmpty()) {
                     Text(LibraryCopy.DELETE, style = DocVaultTheme.type.section, color = if (state.selected.isNotEmpty()) c.statusError else c.textSecondary)
                 }

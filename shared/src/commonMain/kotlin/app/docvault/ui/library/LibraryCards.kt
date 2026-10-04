@@ -64,6 +64,11 @@ sealed interface CardModel {
         val scanned: Boolean,
         val fileOnly: Boolean,
         val summary: String?,
+        val keyPoints: List<String> = emptyList(),
+        val tags: List<String> = emptyList(),
+        /** "File this under Finance?" — the categorise sheet is waiting (CAT-7). */
+        val suggestedCategory: String? = null,
+        val reviewPending: Boolean = false,
     ) : CardModel
 }
 
@@ -157,6 +162,11 @@ private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: Docum
                 scanned = ocr,
                 fileOnly = indexStatus == "not_applicable",
                 summary = summary,
+                // A key point that only repeats the summary adds nothing to the card.
+                keyPoints = keyPoints.map { it.text }.filter { it.trim() != summary?.trim() }.take(3),
+                tags = tags.map { it.name },
+                suggestedCategory = suggestion?.categoryName,
+                reviewPending = suggestion?.state == "pending",
             )
         }
     }
