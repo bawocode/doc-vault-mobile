@@ -39,7 +39,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.docvault.data.documents.LibraryMessage
-import app.docvault.data.documents.Thumbnails
 import app.docvault.data.documents.UploadOutcome
 import app.docvault.platform.rememberDocumentPicker
 import app.docvault.ui.components.BannerTone
@@ -52,6 +51,11 @@ import app.docvault.ui.theme.DvRadius
 import app.docvault.ui.theme.DvSize
 import app.docvault.ui.theme.DvSpace
 import app.docvault.ui.theme.tabular
+import app.docvault.ui.viewer.ViewerTarget
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -59,10 +63,9 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Library (SCR-p17/p20): the live feed of cards, the Add flow, Select mode and delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen() {
+fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}) {
     val vm = koinViewModel<LibraryViewModel>()
     val picker = koinViewModel<AddPickerViewModel>()
-    val thumbnails = koinInject<Thumbnails>()
     val state by vm.state.collectAsStateWithLifecycle()
     val pickState by picker.state.collectAsStateWithLifecycle()
     val categories by picker.categories.collectAsStateWithLifecycle()
@@ -90,7 +93,13 @@ fun LibraryScreen() {
     }
 
     val actions = CardActions(
-        onOpen = { card -> if (card is CardModel.Processing) detailOf = card },
+        onOpen = { card ->
+            when (card) {
+                is CardModel.Processing -> detailOf = card
+                is CardModel.Ready -> onOpen(ViewerTarget(card.id))
+                else -> Unit
+            }
+        },
         onDelete = { card -> confirmDelete = listOf(card) },
         onPause = vm::pause,
         onResume = vm::resume,
@@ -99,12 +108,13 @@ fun LibraryScreen() {
     )
     val c = DocVaultTheme.colors
 
-    ProvideThumbnails({ card -> thumbnails.load(card.id, card.thumbnailVersion) }) {
+    run {
         Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
             Column(Modifier.fillMaxSize()) {
                 Header(state, onSelect = vm::startSelecting, onCancel = vm::stopSelecting, onDelete = {
                     confirmDelete = state.cards.filter { it.id in state.selected }
                 })
+                if (!state.selecting && state.cards.isNotEmpty()) SearchBar(onSearch)
                 if (state.offline) {
                     DvBanner("You're offline.", "Browsing still works; uploads wait for a connection.", BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
                 }
@@ -215,6 +225,24 @@ private fun Header(state: LibraryState, onSelect: () -> Unit, onCancel: () -> Un
             }
             state.cards.isNotEmpty() -> TextButton(onClick = onSelect) { Text(LibraryCopy.SELECT, style = DocVaultTheme.type.section) }
         }
+    }
+}
+
+/** Search entry (SCR-p17): looks like a field, opens the Search screen. */
+@Composable
+private fun SearchBar(onClick: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2)
+            .heightIn(min = DvSize.control)
+            .background(c.bgSurface, RoundedCornerShape(DvRadius.md))
+            .border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.md))
+            .clickable(onClickLabel = "Search", role = Role.Button, onClick = onClick)
+            .padding(horizontal = DvSpace.s3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(DvIcons.Search, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(DvSize.icon))
+        Text("Search your documents", style = DocVaultTheme.type.body, color = c.textSecondary, modifier = Modifier.padding(start = DvSpace.s2))
     }
 }
 

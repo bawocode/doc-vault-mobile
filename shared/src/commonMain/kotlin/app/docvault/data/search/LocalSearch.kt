@@ -18,8 +18,9 @@ class LocalSearch(private val store: SearchStore, private val library: LibrarySt
         val bestPage = pages.groupBy { it.documentId }.mapValues { (_, hits) -> hits.minBy { it.rank } }
         // bm25: lower is better. A document's rank is its best card or page rank.
         val rank = HashMap<String, Double>()
-        cards.forEach { rank.merge(it.documentId, it.rank, ::minOf) }
-        bestPage.values.forEach { rank.merge(it.documentId, it.rank, ::minOf) }
+        fun keepBest(id: String, r: Double) { rank[id] = rank[id]?.let { minOf(it, r) } ?: r }
+        cards.forEach { keepBest(it.documentId, it.rank) }
+        bestPage.values.forEach { keepBest(it.documentId, it.rank) }
         val out = mutableListOf<Result>()
         for ((id, _) in rank.entries.sortedBy { it.value }) {
             val doc = library.document(id) ?: continue

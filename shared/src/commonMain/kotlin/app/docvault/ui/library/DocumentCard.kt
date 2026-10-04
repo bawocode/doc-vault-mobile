@@ -346,6 +346,6 @@ fun DocumentThumbnail(card: CardModel) {
 }
 
 @Composable
-internal fun ProvideThumbnails(loader: suspend (CardModel) -> ImageBitmap?, content: @Composable () -> Unit) {
+fun ProvideThumbnails(loader: suspend (CardModel) -> ImageBitmap?, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalThumbnailLoader provides loader, content = content)
 }

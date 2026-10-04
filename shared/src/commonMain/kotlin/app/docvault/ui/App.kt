@@ -18,6 +18,16 @@ import app.docvault.data.auth.AuthState
 import app.docvault.ui.auth.AuthFlow
 import app.docvault.data.documents.LibraryController
 import app.docvault.ui.library.LibraryScreen
+import app.docvault.ui.library.ProvideThumbnails
+import app.docvault.data.documents.Thumbnails
+import app.docvault.ui.search.SearchScreen
+import app.docvault.ui.search.SearchViewModel
+import app.docvault.ui.viewer.ViewerScreen
+import app.docvault.ui.viewer.ViewerTarget
+import app.docvault.ui.viewer.ViewerViewModel
+import androidx.navigation.toRoute
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,6 +47,25 @@ import kotlinx.serialization.Serializable
 @Serializable data object CategoriesRoute
 @Serializable data object AskRoute
 @Serializable data object ProfileRoute
+@Serializable data object SearchRoute
+/** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
+@Serializable data class ViewerRoute(
+    val documentId: String,
+    val page: Int = 1,
+    val start: Int = -1,
+    val end: Int = -1,
+    val fromSearch: Boolean = false,
+    val heading: String? = null,
+) {
+    fun target() = ViewerTarget(
+        documentId, page, if (start >= 0 && end > start) start until end else null,
+        if (fromSearch) ViewerTarget.Origin.Search else ViewerTarget.Origin.Library, heading,
+    )
+}
+
+fun ViewerTarget.route() = ViewerRoute(
+    documentId, page, range?.first ?: -1, range?.let { it.last + 1 } ?: -1, origin == ViewerTarget.Origin.Search, heading,
+)
 
 private val tabs = listOf(
     NavItem("Library", DvIcons.Library, DvIcons.LibraryFilled) to LibraryRoute,
@@ -65,15 +94,24 @@ private fun MainShell() {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { library.runForeground() }
     }
+    val thumbnails = koinInject<Thumbnails>()
+    // Card thumbnails anywhere in the shell (Library, Search) come from one cache.
+    ProvideThumbnails({ card -> thumbnails.load(card.id, card.thumbnailVersion) }) { Shell() }
+}
+
+@Composable
+private fun Shell() {
     Box(Modifier) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val selected = tabs.indexOfFirst { (_, route) -> entry?.destination?.hasRoute(route::class) == true }
             .coerceAtLeast(0)
+        // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
+        val fullScreen = entry?.destination?.let { it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) } == true
         Scaffold(
             containerColor = DocVaultTheme.colors.bgCanvas,
             bottomBar = {
-                AdaptiveNavigationBar(tabs.map { it.first }, selected) { index ->
+                if (!fullScreen) AdaptiveNavigationBar(tabs.map { it.first }, selected) { index ->
                     nav.navigate(tabs[index].second) {
                         // Standard tab behaviour: one copy per tab, state restored on return.
                         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -84,7 +122,17 @@ private fun MainShell() {
             },
         ) { padding ->
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
-                composable<LibraryRoute> { LibraryScreen() }
+                composable<LibraryRoute> {
+                    LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) })
+                }
+                composable<SearchRoute> {
+                    // The ViewModel lives in this back-stack entry: back from a result restores query + rows (VIEW-4).
+                    SearchScreen(koinViewModel<SearchViewModel>(), onOpen = { nav.navigate(it.route()) }, onCancel = { nav.popBackStack() })
+                }
+                composable<ViewerRoute> { e ->
+                    val target = e.toRoute<ViewerRoute>().target()
+                    ViewerScreen(koinViewModel<ViewerViewModel>(parameters = { parametersOf(target) }), onBack = { nav.popBackStack() })
+                }
                 composable<CategoriesRoute> {
                     PlaceholderScreen("Categories", DvIcons.Categories, "Organise documents into categories.")
                 }

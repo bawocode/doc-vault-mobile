@@ -15,6 +15,14 @@ import app.docvault.data.documents.Thumbnails
 import app.docvault.data.documents.UploadQueue
 import app.docvault.data.remote.createTransferClient
 import org.koin.core.qualifier.named
+import app.docvault.data.search.LocalSearch
+import app.docvault.data.search.SearchStore
+import app.docvault.data.search.SqlSearchStore
+import app.docvault.data.viewer.DocumentCache
+import app.docvault.ui.search.SearchViewModel
+import app.docvault.ui.viewer.ViewerTarget
+import app.docvault.ui.viewer.ViewerViewModel
+import org.koin.core.module.dsl.viewModel
 import app.docvault.data.db.SqlLocalData
 import app.docvault.data.db.createDatabase
 import app.docvault.data.remote.HealthApi
@@ -59,7 +67,10 @@ fun appModule(config: AppConfig) = module {
     single { ProgressTracker() }
     single { EventsClient(get(), get()) }
     single { Thumbnails(get(), get()) }
-    single { LibraryController(get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<SearchStore> { SqlSearchStore(get()) }
+    single { LocalSearch(get(), get()) }
+    single { DocumentCache(get(), get(), get()) }
+    single { LibraryController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single { HealthApi(get()) }
     single { AuthRepository(api = { get() }, sessions = get(), local = get(), appVersion = config.appVersion) }
     viewModelOf(::DiagnosticsViewModel)
@@ -67,6 +78,8 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::CodeViewModel)
     viewModelOf(::LibraryViewModel)
     viewModelOf(::AddPickerViewModel)
+    viewModelOf(::SearchViewModel)
+    viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get()) }
 }
 
 /** Called once from Application.onCreate (Android) and the iOS App initialiser. */

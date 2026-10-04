@@ -27,6 +27,7 @@ class LibraryController(
     private val events: EventsClient,
     val progress: ProgressTracker,
     val thumbnails: Thumbnails,
+    private val cache: app.docvault.data.viewer.DocumentCache,
 ) {
     private val _messages = MutableSharedFlow<LibraryMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<LibraryMessage> = _messages.asSharedFlow()
@@ -36,6 +37,7 @@ class LibraryController(
         launch { events.run(onSync = sync::request) }
         launch { uploads.run() }
         launch { uploads.outcomes.collect { _messages.emit(LibraryMessage.Upload(it)) } }
+        launch { runCatching { cache.sweep { store.document(it) != null } } } // 30-day viewer cache
         sync.request()
     }
 

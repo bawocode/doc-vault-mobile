@@ -29,8 +29,6 @@ import platform.zlib.inflate
 import platform.zlib.inflateEnd
 import platform.zlib.inflateInit2
 import platform.zlib.z_stream
-import platform.zlib.ZLIB_VERSION
-import platform.zlib.Bytef
 
 actual class PdfDocumentRenderer actual constructor(path: String) {
     private val doc = PDFDocument(NSURL.fileURLWithPath(path))
@@ -59,9 +57,9 @@ actual fun gunzip(bytes: ByteArray): ByteArray = memScoped {
     val out = allocArray<UByteVar>(chunk)
     val result = mutableListOf<ByteArray>()
     bytes.usePinned { pinned ->
-        stream.next_in = pinned.addressOf(0).reinterpret<Bytef>()
+        stream.next_in = pinned.addressOf(0).reinterpret<UByteVar>()
         stream.avail_in = bytes.size.toUInt()
-        check(inflateInit2(stream.ptr, 16 + 15, ZLIB_VERSION, sizeOf()) == Z_OK) { "inflateInit2 failed" }
+        check(inflateInit2(stream.ptr, 16 + 15) == Z_OK) { "inflateInit2 failed" } // 16+: gzip header
         try {
             while (true) {
                 stream.next_out = out.reinterpret()
@@ -81,4 +79,3 @@ actual fun gunzip(bytes: ByteArray): ByteArray = memScoped {
     ByteArray(total).also { dst -> var o = 0; result.forEach { it.copyInto(dst, o); o += it.size } }
 }
 
-private fun sizeOf(): Int = kotlinx.cinterop.sizeOf<z_stream>().toInt()
