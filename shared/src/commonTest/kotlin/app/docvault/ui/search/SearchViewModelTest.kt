@@ -124,6 +124,16 @@ class SearchViewModelTest {
         assertTrue(vm.state.value.relatedUnavailable)
     }
 
+    @Test fun aRelatedCallThatTimesOutIsNotReportedAsOffline() = test {
+        given(local = listOf("a"), server = listOf("a"), related = listOf("c"))
+        api.routes["GET /v1/search/semantic"] = { throw kotlinx.io.IOException("timeout") }
+        vm.onQuery("penalty for overdue bills")
+        settle { it.settled }
+        assertFalse(vm.state.value.offline, "keyword search reached the server, so the app is online")
+        assertTrue(vm.state.value.relatedUnavailable)
+        assertEquals(listOf("a"), vm.state.value.list.keyword.map { it.documentId })
+    }
+
     @Test fun offlineSkipsTheRelatedTail() = test {
         given(local = listOf("a"), server = emptyList(), related = listOf("c"))
         api.routes["GET /v1/search/lexical"] = { throw kotlinx.io.IOException("offline") }

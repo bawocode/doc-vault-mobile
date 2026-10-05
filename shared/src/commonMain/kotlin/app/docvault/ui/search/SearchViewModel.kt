@@ -152,9 +152,9 @@ class SearchViewModel(
                     relatedUnavailable = res.degraded,
                 )
             }
-        } catch (e: ApiException.Network) {
-            _state.update { it.copy(relatedPending = false, offline = true, cachedCount = searchStore.cachedDocumentCount()) }
-        } catch (e: ApiException.Http) {
+        } catch (e: ApiException) {
+            // Keyword search reached the server moments ago, so a failure here (often a slow embedding
+            // service timing out) isn't "offline": keyword results stand and the related tail says so.
             _state.update { it.copy(relatedPending = false, relatedUnavailable = true) }
         }
     }
