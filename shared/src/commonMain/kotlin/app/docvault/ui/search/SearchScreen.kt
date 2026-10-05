@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -135,6 +137,7 @@ fun SearchContent(
                 val countLine = buildString {
                     append(if (state.keywordCount == 1) "1 keyword match" else "${state.keywordCount} keyword matches")
                     if (state.offline) append(" on this phone")
+                    if (state.relatedPending && !state.offline) append(" · Finding related…")
                 }
                 Text(countLine, style = DocVaultTheme.type.meta.tabular(), color = c.textSecondary, modifier = Modifier.padding(start = DvSpace.s3))
             }
@@ -149,7 +152,7 @@ fun SearchContent(
         }
         when {
             !state.hasQuery -> RecentSearches(state.recent, onQuery)
-            state.list.keyword.isEmpty() && state.settled -> NoResults(state, onClearFilters, onQuery)
+            state.list.keyword.isEmpty() && state.list.related.isEmpty() && state.settled -> NoResults(state, onClearFilters, onQuery)
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = DvSpace.pageInset, end = DvSpace.pageInset, top = DvSpace.s2, bottom = DvSpace.s7),
@@ -157,6 +160,22 @@ fun SearchContent(
             ) {
                 items(state.list.keyword, key = { it.documentId }) { row ->
                     state.docs[row.documentId]?.let { doc -> SearchResultCard(doc, row, categories, onOpen) }
+                }
+                if (state.list.related.isNotEmpty()) {
+                    item(key = "related-divider") { RelatedDivider() }
+                    items(state.list.related, key = { it.documentId }) { row ->
+                        state.docs[row.documentId]?.let { doc -> SearchResultCard(doc, row, categories, onOpen) }
+                    }
+                }
+                if (state.relatedUnavailable && !state.offline && state.settled) {
+                    item(key = "related-unavailable") {
+                        Text(
+                            "Results by meaning aren't available right now. Keyword results are complete.",
+                            style = DocVaultTheme.type.meta,
+                            color = DocVaultTheme.colors.textSecondary,
+                            modifier = Modifier.padding(vertical = DvSpace.s2),
+                        )
+                    }
                 }
             }
         }
@@ -222,6 +241,16 @@ fun SearchResultCard(doc: DocumentDto, row: SearchRow, categories: List<Category
             )
             Text("Open page $page →", style = DocVaultTheme.type.label, color = c.brandPrimary, modifier = Modifier.padding(top = DvSpace.s2))
         }
+    }
+}
+
+/** Divider between keyword matches and meaning-based matches (ADR-0002, Mode A). */
+@Composable
+private fun RelatedDivider() {
+    val c = DocVaultTheme.colors
+    Row(Modifier.fillMaxWidth().padding(top = DvSpace.s3), verticalAlignment = Alignment.CenterVertically) {
+        Text("Related by meaning", style = DocVaultTheme.type.label, color = c.textSecondary, modifier = Modifier.semantics { heading() })
+        Box(Modifier.weight(1f).padding(start = DvSpace.s3).height(1.dp).background(c.borderDefault))
     }
 }
 

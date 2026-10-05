@@ -1,0 +1,24 @@
+{
+ "items": [
+  {
+   "kind": "document",
+   "documentId": "0192a3b4-0000-7000-8000-0000000000d4",
+   "score": 0.6123,
+   "match": {
+    "page": 9,
+    "headingPath": [
+     "7 Cancellation"
+    ],
+    "snippet": "You may cancel this policy at any time by writing to us; cover ends 14 days after we receive your letter.",
+    "highlights": [],
+    "chunkId": "0192a3b4-0000-7000-8000-0000000000f4",
+    "charRange": [
+     0,
+     104
+    ]
+   },
+   "relatedLabel": "cancellation"
+  }
+ ],
+ "degraded": false
+}

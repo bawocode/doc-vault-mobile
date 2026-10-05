@@ -5,6 +5,7 @@ import app.docvault.data.auth.SessionDto
 import app.docvault.data.documents.CompleteUploadResponseDto
 import app.docvault.data.documents.DocumentDetailDto
 import app.docvault.data.documents.InitiateUploadResponseDto
+import app.docvault.data.documents.SemanticResponseDto
 import app.docvault.data.documents.SyncResponseDto
 import app.docvault.data.documents.UploadStatusDto
 import app.docvault.data.remote.ApiJson
@@ -48,6 +49,13 @@ class ContractFixturesTest {
             val error = ApiJson.parseToJsonElement(read(name)).jsonObject.getValue("error").jsonObject
             assertTrue(error.getValue("code").jsonPrimitive.content.matches(Regex("^[A-Z][A-Z0-9_]+$")), name)
         }
+    }
+
+    @Test fun semanticSearchDecodesRelatedRows() {
+        val res = strict.decodeFromString<SemanticResponseDto>(read("search-semantic.json"))
+        assertEquals(false, res.degraded)
+        assertEquals("cancellation", res.items.single().relatedLabel)
+        assertEquals(listOf("7 Cancellation"), res.items.single().match?.headingPath)
     }
 
     @Test fun syncPageDecodesEveryDocumentField() {

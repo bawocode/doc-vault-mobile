@@ -6,6 +6,7 @@ import app.docvault.data.remote.jsonBody
 import app.docvault.data.remote.toApiException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
@@ -102,17 +103,27 @@ class DocumentsApi(private val client: HttpClient, private val transfer: HttpCli
 
     /** Search Mode A, server keyword part (ADR-0002). Callers cancel the previous call per keystroke. */
     suspend fun searchLexical(query: String, filters: SearchFilters, limit: Int = 20): SearchResponseDto =
+        apiCall { client.get("v1/search/lexical") { searchParams(query, filters, limit) } }.bodyOrThrow()
+
+    /** Meaning-based tail (Stage 5): documents already on screen are excluded server-side. */
+    suspend fun searchSemantic(query: String, filters: SearchFilters, exclude: Collection<String>, limit: Int = 10): SemanticResponseDto =
         apiCall {
-            client.get("v1/search/lexical") {
-                parameter("q", query)
-                parameter("limit", limit)
-                if (filters.categoryIds.isNotEmpty()) parameter("categoryIds", filters.categoryIds.joinToString(","))
-                if (filters.tagIds.isNotEmpty()) parameter("tagIds", filters.tagIds.joinToString(","))
-                if (filters.types.isNotEmpty()) parameter("types", filters.types.joinToString(",") { it.key })
-                filters.addedFrom?.let { parameter("addedFrom", it) }
-                filters.addedTo?.let { parameter("addedTo", it) }
+            client.get("v1/search/semantic") {
+                searchParams(query, filters, limit)
+                // The server caps exclude at 200; beyond that the merge drops repeats client-side anyway.
+                if (exclude.isNotEmpty()) parameter("exclude", exclude.take(200).joinToString(","))
             }
         }.bodyOrThrow()
+
+    private fun HttpRequestBuilder.searchParams(query: String, filters: SearchFilters, limit: Int) {
+        parameter("q", query)
+        parameter("limit", limit)
+        if (filters.categoryIds.isNotEmpty()) parameter("categoryIds", filters.categoryIds.joinToString(","))
+        if (filters.tagIds.isNotEmpty()) parameter("tagIds", filters.tagIds.joinToString(","))
+        if (filters.types.isNotEmpty()) parameter("types", filters.types.joinToString(",") { it.key })
+        filters.addedFrom?.let { parameter("addedFrom", it) }
+        filters.addedTo?.let { parameter("addedTo", it) }
+    }
 
     suspend fun file(id: String): DocumentFileDto = apiCall { client.get("v1/documents/$id/file") }.bodyOrThrow()
 

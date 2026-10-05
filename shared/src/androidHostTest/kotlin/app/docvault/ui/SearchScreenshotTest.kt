@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Visual baselines for Search (SCR-p14, p16, p17): results, no results, offline. */
+/** Visual baselines for Search (SCR-p14, p16, p17): results, related by meaning, no results, offline. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
@@ -67,6 +67,26 @@ class SearchScreenshotTest {
     @Test fun keywordResults() = snap("search_results") { Content(results) }
 
     @Test fun keywordResultsDark() = snap("search_results_dark", dark = true) { Content(results) }
+
+    private val related = results.copy(
+        query = "how do I end it early",
+        list = SearchList(
+            keyword = results.list.keyword.take(1),
+            related = listOf(
+                SearchRow("c", HitSource.Related, Passage(9, listOf("7 Cancellation"), Snippet("You may cancel this policy at any time by writing to us; cover ends 14 days after we receive your letter.", emptyList()), 0 until 10), "cancellation"),
+                SearchRow("b", HitSource.Related, Passage(5, listOf("8 Ending the tenancy"), Snippet("The tenant must give two months' notice in writing to end the tenancy before the fixed term.", emptyList()), 0 until 10), "ending the tenancy"),
+            ),
+        ),
+        docs = results.docs + ("c" to doc("c", "Home Insurance Policy", 12, "c2")),
+    )
+
+    @Test fun relatedByMeaning() = snap("search_related") { Content(related) }
+
+    @Test fun relatedByMeaningDark() = snap("search_related_dark", dark = true) { Content(related) }
+
+    @Test fun findingRelated() = snap("search_finding_related") {
+        Content(related.copy(list = SearchList(keyword = related.list.keyword), relatedPending = true))
+    }
 
     @Test fun noResultsWithFilters() = snap("search_no_results") {
         Content(SearchState(query = "warranty card", filters = SearchFilters(categoryIds = setOf("c2"), types = setOf(DocType.Pdf)), recent = listOf("notice period", "excess", "force restart")))

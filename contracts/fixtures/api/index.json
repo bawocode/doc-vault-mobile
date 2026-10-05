@@ -16,5 +16,6 @@
   "search-lexical.json": "SearchResponseDto",
   "document-file.json": "DocumentFileDto",
   "tags.json": "TagListDto",
-  "bulk-response.json": "BulkResponseDto"
+  "bulk-response.json": "BulkResponseDto",
+  "search-semantic.json": "SemanticResponseDto"
 }

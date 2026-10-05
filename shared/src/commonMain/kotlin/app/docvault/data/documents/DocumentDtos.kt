@@ -153,6 +153,9 @@ data class SearchHitDto(
 
 @Serializable data class SearchResponseDto(val items: List<SearchHitDto>, val total: Int)
 
+/** "Related by meaning" (Stage 5). `degraded`: the embedding service is down; keyword results still work. */
+@Serializable data class SemanticResponseDto(val items: List<SearchHitDto>, val degraded: Boolean)
+
 @Serializable
 data class DocumentFileDto(
     val viewUrl: String? = null,
