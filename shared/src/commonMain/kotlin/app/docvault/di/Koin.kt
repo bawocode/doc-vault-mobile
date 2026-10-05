@@ -38,6 +38,10 @@ import io.ktor.client.plugins.auth.providers.BearerTokens
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.viewModel
+import app.docvault.data.ask.AskApi
+import app.docvault.ui.ask.AskHomeViewModel
+import app.docvault.ui.ask.ConversationViewModel
 import org.koin.dsl.module
 
 data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String)
@@ -63,6 +67,7 @@ fun appModule(config: AppConfig) = module {
     single(named("transfer")) { createTransferClient() }
     single { AuthApi(get()) }
     single { DocumentsApi(get(), get(named("transfer"))) }
+    single { AskApi(get()) }
     single { SyncEngine(get(), get()) }
     single { UploadQueue(get(), get(), get()) }
     single { ProgressTracker() }
@@ -75,6 +80,8 @@ fun appModule(config: AppConfig) = module {
     single { HealthApi(get()) }
     single { AuthRepository(api = { get() }, sessions = get(), local = get(), appVersion = config.appVersion) }
     viewModelOf(::DiagnosticsViewModel)
+    viewModelOf(::AskHomeViewModel)
+    viewModel { (conversationId: String, question: String?) -> ConversationViewModel(conversationId, question, get()) }
     viewModelOf(::SignInViewModel)
     viewModelOf(::CodeViewModel)
     viewModelOf(::LibraryViewModel)

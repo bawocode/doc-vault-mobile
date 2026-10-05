@@ -104,7 +104,7 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit) {
         }
         ViewerHeader(doc, findAvailable = (state as? ViewerState.Ready)?.layout != null, onBack = onBack, onFind = vm::openFind)
         if (find.open) FindBar(find, vm::findQuery, vm::previousMatch, vm::nextMatch, vm::closeFind)
-        else if (vm.target.origin == ViewerTarget.Origin.Search) OriginBar(vm.target, onBack)
+        else if (vm.target.origin != ViewerTarget.Origin.Library) OriginBar(vm.target, onBack)
         Box(Modifier.weight(1f)) {
             when (val s = state) {
                 is ViewerState.Loading -> LoadingState(s)
@@ -156,9 +156,10 @@ private fun OriginBar(target: ViewerTarget, onBack: () -> Unit) {
         Modifier.fillMaxWidth().background(c.brandTint).padding(start = DvSpace.pageInset, end = DvSpace.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val label = listOfNotNull("Search result", "page ${target.page}", target.heading).joinToString(" · ")
+        val fromAsk = target.origin == ViewerTarget.Origin.Ask
+        val label = listOfNotNull(if (fromAsk) "Cited in your answer" else "Search result", "page ${target.page}", target.heading).joinToString(" · ")
         Text(label, style = DocVaultTheme.type.meta, color = c.brandPressed, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        TextButton(onClick = onBack) { Text("Back to results", style = DocVaultTheme.type.label, color = c.brandPrimary) }
+        TextButton(onClick = onBack) { Text(if (fromAsk) "Back to answer" else "Back to results", style = DocVaultTheme.type.label, color = c.brandPrimary) }
     }
 }
 

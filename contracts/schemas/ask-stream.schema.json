@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.app/schemas/ask-stream.schema.json",
+  "title": "POST /v1/conversations/{id}/messages — answer SSE stream",
+  "description": "Order: message.start, then text/cite/gap in sentence order, then message.end or error. A cite event is only ever emitted for a verified passage from this answer's retrieved set (ASK-3). Markers like [3] never appear in text deltas.",
+  "oneOf": [
+    { "$ref": "#/$defs/start" }, { "$ref": "#/$defs/text" }, { "$ref": "#/$defs/cite" },
+    { "$ref": "#/$defs/gap" }, { "$ref": "#/$defs/end" }, { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "start": {
+      "type": "object", "required": ["type", "messageId", "passageCount", "documentCount"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "message.start" }, "messageId": { "$ref": "#/$defs/uuid" },
+        "passageCount": { "type": "integer", "minimum": 0 }, "documentCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "text": {
+      "type": "object", "required": ["type", "delta"], "additionalProperties": false,
+      "properties": { "type": { "const": "text" }, "delta": { "type": "string" } }
+    },
+    "cite": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "index", "chunkId", "documentId", "documentTitle", "page", "quote", "headingPath", "charRange"],
+      "properties": {
+        "type": { "const": "cite" },
+        "index": { "type": "integer", "minimum": 1 },
+        "chunkId": { "$ref": "#/$defs/uuid" }, "documentId": { "$ref": "#/$defs/uuid" },
+        "documentTitle": { "type": "string" },
+        "page": { "type": "integer", "minimum": 1 },
+        "quote": { "type": "string", "maxLength": 1200 },
+        "headingPath": { "type": "array", "items": { "type": "string" } },
+        "charRange": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+      }
+    },
+    "gap": {
+      "type": "object", "required": ["type", "text"], "additionalProperties": false,
+      "properties": { "type": { "const": "gap" }, "text": { "type": "string" } }
+    },
+    "end": {
+      "type": "object", "required": ["type", "status", "basedOn"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "message.end" },
+        "status": { "enum": ["complete", "not_found", "partial"] },
+        "basedOn": { "type": "object", "required": ["passages", "documents"], "properties": { "passages": { "type": "integer" }, "documents": { "type": "integer" } }, "additionalProperties": false },
+        "checkedDocuments": { "type": "array", "items": { "type": "object", "required": ["id", "title"], "properties": { "id": { "$ref": "#/$defs/uuid" }, "title": { "type": "string" } }, "additionalProperties": false } }
+      }
+    },
+    "error": {
+      "type": "object", "required": ["type", "code", "message", "retryable"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "error" }, "code": { "type": "string" }, "message": { "type": "string" }, "retryable": { "type": "boolean" }
+      }
+    }
+  }
+}

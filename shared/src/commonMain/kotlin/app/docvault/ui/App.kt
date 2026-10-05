@@ -45,6 +45,15 @@ import app.docvault.ui.screens.DiagnosticsRow
 import app.docvault.ui.screens.PlaceholderScreen
 import app.docvault.ui.theme.DocVaultTheme
 import kotlinx.serialization.Serializable
+import app.docvault.data.ask.AskApi
+import app.docvault.data.ask.ScopeDto
+import app.docvault.data.documents.LibraryStore
+import app.docvault.ui.ask.AskHomeScreen
+import app.docvault.ui.ask.ConversationScreen
+import app.docvault.ui.ask.ConversationViewModel
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 // Four fixed destinations (ARCH p.8, BRIEF "do not change"). Type-safe routes.
 @Serializable data object LibraryRoute
@@ -54,23 +63,25 @@ import kotlinx.serialization.Serializable
 @Serializable data object SearchRoute
 @Serializable data class CategoryRoute(val categoryId: String? = null)
 @Serializable data object ManageCategoriesRoute
+/** A conversation; `question` is asked on arrival when the conversation is new. */
+@Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
 @Serializable data class ViewerRoute(
     val documentId: String,
     val page: Int = 1,
     val start: Int = -1,
     val end: Int = -1,
-    val fromSearch: Boolean = false,
+    val origin: String = ViewerTarget.Origin.Library.name,
     val heading: String? = null,
 ) {
     fun target() = ViewerTarget(
         documentId, page, if (start >= 0 && end > start) start until end else null,
-        if (fromSearch) ViewerTarget.Origin.Search else ViewerTarget.Origin.Library, heading,
+        ViewerTarget.Origin.entries.firstOrNull { it.name == origin } ?: ViewerTarget.Origin.Library, heading,
     )
 }
 
 fun ViewerTarget.route() = ViewerRoute(
-    documentId, page, range?.first ?: -1, range?.let { it.last + 1 } ?: -1, origin == ViewerTarget.Origin.Search, heading,
+    documentId, page, range?.first ?: -1, range?.let { it.last + 1 } ?: -1, origin.name, heading,
 )
 
 private val tabs = listOf(
@@ -113,9 +124,12 @@ private fun Shell() {
         val dest = entry?.destination
         // A category's page and the manage screen belong to the Categories tab.
         val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 1
+        else if (dest?.hasRoute(ConversationRoute::class) == true) 2
         else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
-        val fullScreen = entry?.destination?.let { it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) } == true
+        val fullScreen = entry?.destination?.let {
+            it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) || it.hasRoute(ConversationRoute::class)
+        } == true
         Scaffold(
             containerColor = DocVaultTheme.colors.bgCanvas,
             bottomBar = {
@@ -149,7 +163,29 @@ private fun Shell() {
                 }
                 composable<ManageCategoriesRoute> { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) }
                 composable<AskRoute> {
-                    PlaceholderScreen("Ask", DvIcons.Ask, "Ask questions about your documents.")
+                    AskHomeScreen(koinViewModel()) { nav.navigate(ConversationRoute(it.conversationId, it.question)) }
+                }
+                composable<ConversationRoute> { e ->
+                    val route = e.toRoute<ConversationRoute>()
+                    val library = koinInject<LibraryStore>()
+                    val documents by remember { library.feed() }.collectAsStateWithLifecycle(emptyList())
+                    val categories by remember { library.categories() }.collectAsStateWithLifecycle(emptyList())
+                    val askApi = koinInject<AskApi>()
+                    val scope = rememberCoroutineScope()
+                    ConversationScreen(
+                        koinViewModel<ConversationViewModel>(parameters = { parametersOf(route.conversationId, route.question) }),
+                        documents, categories,
+                        onOpen = { nav.navigate(it.route()) },
+                        // "Ask across all documents instead": a new all-documents conversation with the same question.
+                        onAskAll = { q ->
+                            scope.launch {
+                                runCatching { askApi.createConversation(ScopeDto.All) }.onSuccess { conv ->
+                                    nav.navigate(ConversationRoute(conv.id, q)) { popUpTo<ConversationRoute> { inclusive = true } }
+                                }
+                            }
+                        },
+                        onBack = { nav.popBackStack() },
+                    )
                 }
                 composable<ProfileRoute> {
                     PlaceholderScreen("Profile", DvIcons.Profile, "Your account and privacy settings.") {

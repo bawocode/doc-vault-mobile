@@ -1,0 +1,52 @@
+{
+  "_comment": "Golden examples per schema. CI validates every 'valid' item passes and every 'invalid' item fails. Kotlin and Python contract tests decode the 'valid' items.",
+  "cases": [
+    { "schema": "queue-payloads.schema.json", "def": "IngestRead",
+      "valid": [{ "v": 1, "userId": "0192a3b4-0000-7000-8000-00000000000a", "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+                  "pipelineVersion": 1, "blobKey": "u/0192a3b4-0000-7000-8000-00000000000a/d/0192a3b4-0000-7000-8000-0000000000d1/original",
+                  "declaredFileType": "pdf", "sha256": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12", "sizeBytes": 1834221,
+                  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" }],
+      "invalid": [
+        { "_why": "content must never travel in payloads", "v": 1, "userId": "0192a3b4-0000-7000-8000-00000000000a", "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+          "pipelineVersion": 1, "blobKey": "u/0192a3b4-0000-7000-8000-00000000000a/d/0192a3b4-0000-7000-8000-0000000000d1/original",
+          "declaredFileType": "pdf", "sha256": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12", "sizeBytes": 1, "text": "secret" },
+        { "_why": "blob key outside the user's prefix pattern", "v": 1, "userId": "0192a3b4-0000-7000-8000-00000000000a", "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+          "pipelineVersion": 1, "blobKey": "../../etc/passwd", "declaredFileType": "pdf",
+          "sha256": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12", "sizeBytes": 1 },
+        { "_why": "missing userId", "v": 1, "documentId": "0192a3b4-0000-7000-8000-0000000000d1", "pipelineVersion": 1,
+          "blobKey": "u/0192a3b4-0000-7000-8000-00000000000a/d/0192a3b4-0000-7000-8000-0000000000d1/original",
+          "declaredFileType": "pdf", "sha256": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12", "sizeBytes": 1 }
+      ] },
+    { "schema": "queue-payloads.schema.json", "def": "Notify",
+      "valid": [{ "v": 1, "userId": "0192a3b4-0000-7000-8000-00000000000a", "kind": "documents_ready" }],
+      "invalid": [{ "v": 2, "userId": "0192a3b4-0000-7000-8000-00000000000a", "kind": "documents_ready" }] },
+    { "schema": "events.schema.json",
+      "valid": [
+        { "type": "sync" },
+        { "type": "document.progress", "documentId": "0192a3b4-0000-7000-8000-0000000000d1", "stage": "read", "detail": "ocr", "pagesDone": 3, "pagesTotal": 12, "etaSeconds": 20 },
+        { "type": "research.progress", "researchId": "0192a3b4-0000-7000-8000-0000000000e1", "status": "retrieving",
+          "subQuestions": ["Notice and probation", "Lease term and rent", "Insurance cover and excess", "Dates that overlap"], "passagesFound": 14,
+          "documentsUsed": [{ "id": "0192a3b4-0000-7000-8000-0000000000d1", "title": "Home Insurance Policy" }], "etaSeconds": 40 }
+      ],
+      "invalid": [{ "type": "document.progress", "documentId": "0192a3b4-0000-7000-8000-0000000000d1", "stage": "embedding" }] },
+    { "schema": "ask-stream.schema.json",
+      "valid": [
+        { "type": "message.start", "messageId": "0192a3b4-0000-7000-8000-0000000000f1", "passageCount": 4, "documentCount": 2 },
+        { "type": "text", "delta": "Your excess is ₦250,000 per claim, except glass breakage, which has no excess" },
+        { "type": "cite", "index": 1, "chunkId": "0192a3b4-0000-7000-8000-0000000000a1", "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+          "documentTitle": "Home Insurance Policy", "page": 3, "headingPath": ["2. What you pay"], "charRange": [0, 118],
+          "quote": "An excess of ₦250,000 applies to each claim under this policy, except claims for glass breakage where no excess is payable." },
+        { "type": "gap", "text": "Not found: the lease doesn't say whether it can be renewed or extended." },
+        { "type": "message.end", "status": "complete", "basedOn": { "passages": 4, "documents": 2 } },
+        { "type": "message.end", "status": "not_found", "basedOn": { "passages": 0, "documents": 0 },
+          "checkedDocuments": [{ "id": "0192a3b4-0000-7000-8000-0000000000d2", "title": "Lease Agreement — Flat 4B" }] },
+        { "type": "error", "code": "AI_UNAVAILABLE", "message": "Couldn't get an answer. Check your connection and try again. Your question is kept.", "retryable": true }
+      ],
+      "invalid": [
+        { "_why": "cite without page", "type": "cite", "index": 1, "chunkId": "0192a3b4-0000-7000-8000-0000000000a1", "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+          "documentTitle": "x", "quote": "x", "headingPath": [], "charRange": [0, 1] },
+        { "_why": "index is 1-based", "type": "cite", "index": 0, "chunkId": "0192a3b4-0000-7000-8000-0000000000a1", "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+          "documentTitle": "x", "page": 1, "quote": "x", "headingPath": [], "charRange": [0, 1] }
+      ] }
+  ]
+}

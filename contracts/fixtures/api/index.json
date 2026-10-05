@@ -17,5 +17,9 @@
   "document-file.json": "DocumentFileDto",
   "tags.json": "TagListDto",
   "bulk-response.json": "BulkResponseDto",
-  "search-semantic.json": "SemanticResponseDto"
+  "search-semantic.json": "SemanticResponseDto",
+  "conversation.json": "ConversationDto",
+  "conversations.json": "ConversationListDto",
+  "conversation-detail.json": "ConversationDetailDto",
+  "ask-suggestions.json": "AskSuggestionsDto"
 }

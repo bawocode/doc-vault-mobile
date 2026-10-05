@@ -31,7 +31,7 @@ data class ViewerTarget(
     val origin: Origin = Origin.Library,
     val heading: String? = null,
 ) {
-    enum class Origin { Library, Search }
+    enum class Origin { Library, Search, Ask }
 }
 
 sealed interface ViewerState {

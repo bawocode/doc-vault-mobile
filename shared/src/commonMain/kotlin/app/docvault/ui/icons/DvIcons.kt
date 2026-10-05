@@ -42,6 +42,20 @@ object DvIcons {
     val Add = icon("Add", filled = false) { moveTo(12f, 5f); lineTo(12f, 19f); moveTo(5f, 12f); lineTo(19f, 12f) }
     val Close = icon("Close", filled = false) { moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f) }
     val Check = icon("Check", filled = false) { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) }
+    /** Send a question: an arrow pointing up. */
+    val Send = icon("Send", filled = false) { moveTo(12f, 19f); lineTo(12f, 5f); moveTo(6f, 11f); lineTo(12f, 5f); lineTo(18f, 11f) }
+    val ThumbUp = icon("ThumbUp", filled = false) {
+        moveTo(7f, 11f); lineTo(7f, 20f); lineTo(4f, 20f); lineTo(4f, 11f); close()
+        moveTo(7f, 11f); lineTo(11f, 4f); arcToRelative(2f, 2f, 0f, false, true, 3f, 2f); lineTo(13f, 10f)
+        lineTo(18.5f, 10f); arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, 1.8f); lineTo(18.5f, 18.5f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, 1.5f); lineTo(7f, 20f)
+    }
+    val ThumbDown = icon("ThumbDown", filled = false) {
+        moveTo(7f, 13f); lineTo(7f, 4f); lineTo(4f, 4f); lineTo(4f, 13f); close()
+        moveTo(7f, 13f); lineTo(11f, 20f); arcToRelative(2f, 2f, 0f, false, false, 3f, -2f); lineTo(13f, 14f)
+        lineTo(18.5f, 14f); arcToRelative(1.5f, 1.5f, 0f, false, false, 1.5f, -1.8f); lineTo(18.5f, 5.5f)
+        arcToRelative(2f, 2f, 0f, false, false, -2f, -1.5f); lineTo(7f, 4f)
+    }
     val Folder = icon("Folder", filled = false) {
         moveTo(3f, 6f); lineTo(9f, 6f); lineTo(11f, 8f); lineTo(21f, 8f); lineTo(21f, 19f); lineTo(3f, 19f); close()
     }

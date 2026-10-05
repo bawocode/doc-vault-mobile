@@ -1,0 +1,150 @@
+{
+ "id": "0192a3b4-0000-7000-8000-0000000000c1",
+ "scope": {
+  "type": "all",
+  "ids": []
+ },
+ "title": "How much notice do I need to give?",
+ "createdAt": "2026-10-06T09:00:00.000Z",
+ "updatedAt": "2026-10-06T09:01:10.000Z",
+ "messages": [
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000e1",
+   "role": "user",
+   "status": "complete",
+   "content": "How much notice do I need to give?",
+   "segments": [],
+   "citations": [],
+   "retrieved": [],
+   "basedOn": null,
+   "checkedDocuments": [],
+   "clientMessageId": "0192a3b4-0000-7000-8000-0000000000a1",
+   "createdAt": "2026-10-06T09:01:00.000Z"
+  },
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000e2",
+   "role": "assistant",
+   "status": "complete",
+   "content": "The tenant must give two months written notice to end the tenancy. Your gym membership renews every January.\nThe documents do not say whether notice can be given by email.",
+   "segments": [
+    {
+     "type": "text",
+     "text": "The tenant must give two months written notice to end the tenancy."
+    },
+    {
+     "type": "cite",
+     "index": 1
+    },
+    {
+     "type": "text",
+     "text": " Your gym membership renews every January."
+    },
+    {
+     "type": "cite",
+     "index": 2
+    },
+    {
+     "type": "gap",
+     "text": "The documents do not say whether notice can be given by email."
+    }
+   ],
+   "citations": [
+    {
+     "index": 1,
+     "chunkId": "0192a3b4-0000-7000-8000-0000000000f1",
+     "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+     "documentTitle": "Lease Agreement — Flat 4B",
+     "page": 3,
+     "quote": "Notice\r\nThe tenant must give two months written notice to end the tenancy.",
+     "headingPath": [
+      "8 Ending the tenancy"
+     ],
+     "charRange": [
+      0,
+      72
+     ],
+     "deleted": false
+    },
+    {
+     "index": 2,
+     "chunkId": "0192a3b4-0000-7000-8000-0000000000f2",
+     "documentId": "0192a3b4-0000-7000-8000-0000000000d9",
+     "documentTitle": null,
+     "page": null,
+     "quote": null,
+     "headingPath": [],
+     "charRange": null,
+     "deleted": true
+    }
+   ],
+   "retrieved": [
+    {
+     "n": 1,
+     "chunkId": "0192a3b4-0000-7000-8000-0000000000f1",
+     "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+     "cited": true
+    },
+    {
+     "n": 2,
+     "chunkId": "0192a3b4-0000-7000-8000-0000000000f2",
+     "documentId": "0192a3b4-0000-7000-8000-0000000000d9",
+     "cited": true
+    },
+    {
+     "n": 3,
+     "chunkId": "0192a3b4-0000-7000-8000-0000000000f3",
+     "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+     "cited": false
+    }
+   ],
+   "basedOn": {
+    "passages": 3,
+    "documents": 2
+   },
+   "checkedDocuments": [],
+   "clientMessageId": null,
+   "createdAt": "2026-10-06T09:01:10.000Z"
+  },
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000e3",
+   "role": "user",
+   "status": "complete",
+   "content": "What does my passport say?",
+   "segments": [],
+   "citations": [],
+   "retrieved": [],
+   "basedOn": null,
+   "checkedDocuments": [],
+   "clientMessageId": "0192a3b4-0000-7000-8000-0000000000a2",
+   "createdAt": "2026-10-06T09:02:00.000Z"
+  },
+  {
+   "id": "0192a3b4-0000-7000-8000-0000000000e4",
+   "role": "assistant",
+   "status": "not_found",
+   "content": "",
+   "segments": [],
+   "citations": [],
+   "retrieved": [
+    {
+     "n": 1,
+     "chunkId": "0192a3b4-0000-7000-8000-0000000000f3",
+     "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+     "cited": false
+    }
+   ],
+   "basedOn": {
+    "passages": 1,
+    "documents": 1
+   },
+   "checkedDocuments": [
+    {
+     "id": "0192a3b4-0000-7000-8000-0000000000d1",
+     "title": "Lease Agreement — Flat 4B"
+    }
+   ],
+   "clientMessageId": null,
+   "createdAt": "2026-10-06T09:02:04.000Z"
+  }
+ ]
+}

@@ -1,5 +1,10 @@
 package app.docvault
 
+import app.docvault.data.ask.AskEvent
+import app.docvault.data.ask.AskSuggestionsDto
+import app.docvault.data.ask.ConversationDetailDto
+import app.docvault.data.ask.ConversationDto
+import app.docvault.data.ask.ConversationListDto
 import app.docvault.data.auth.MeDto
 import app.docvault.data.auth.SessionDto
 import app.docvault.data.documents.CompleteUploadResponseDto
@@ -11,6 +16,7 @@ import app.docvault.data.documents.UploadStatusDto
 import app.docvault.data.remote.ApiJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
@@ -49,6 +55,27 @@ class ContractFixturesTest {
             val error = ApiJson.parseToJsonElement(read(name)).jsonObject.getValue("error").jsonObject
             assertTrue(error.getValue("code").jsonPrimitive.content.matches(Regex("^[A-Z][A-Z0-9_]+$")), name)
         }
+    }
+
+    @Test fun askConversationsDecode() {
+        strict.decodeFromString<ConversationDto>(read("conversation.json"))
+        assertEquals(1, strict.decodeFromString<ConversationListDto>(read("conversations.json")).items.size)
+        val detail = strict.decodeFromString<ConversationDetailDto>(read("conversation-detail.json"))
+        val answer = detail.messages[1]
+        assertEquals(listOf("text", "cite", "text", "cite", "gap"), answer.segments.map { it.type })
+        assertTrue(answer.citations[1].deleted)
+        assertEquals(null, answer.citations[1].documentTitle)
+        assertEquals("not_found", detail.messages[3].status)
+        assertEquals(1, strict.decodeFromString<AskSuggestionsDto>(read("ask-suggestions.json")).questions.size)
+    }
+
+    @Test fun everyValidAskStreamExampleDecodes() {
+        val events = Json(strict) { classDiscriminator = "type" }
+        val examples = ApiJson.parseToJsonElement(File(dir, "../examples.json").readText()).jsonObject.getValue("cases").jsonArray
+        val ask = examples.map { it.jsonObject }.single { it.getValue("schema").jsonPrimitive.content == "ask-stream.schema.json" }
+        val decoded = ask.getValue("valid").jsonArray.map { events.decodeFromJsonElement(AskEvent.serializer(), it) }
+        assertTrue(decoded.isNotEmpty())
+        assertTrue(decoded.any { it is AskEvent.Cite } && decoded.any { it is AskEvent.End })
     }
 
     @Test fun semanticSearchDecodesRelatedRows() {
