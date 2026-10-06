@@ -259,3 +259,54 @@ class DeleteAllViewModel(
         }
     }
 }
+
+data class NotificationsState(
+    val settings: app.docvault.data.auth.NotificationSettings = app.docvault.data.auth.NotificationSettings(),
+    val pushConfigured: Boolean = false,
+    val systemAllowed: Boolean = false,
+    val error: String? = null,
+) {
+    val documentReady get() = settings.documentReady != false
+    val showTitles get() = settings.showTitles != false
+}
+
+/** Profile › Notifications (SCR-p44, OQ-15): the server-side switches plus the phone's own permission. */
+class NotificationsViewModel(
+    private val api: AuthApi,
+    private val store: OfflineStore,
+    private val local: LocalData,
+    private val push: app.docvault.platform.PushTokens,
+    private val devices: app.docvault.data.notify.DeviceSync,
+) : ViewModel() {
+    private val _state = MutableStateFlow(NotificationsState())
+    val state: StateFlow<NotificationsState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.update { it.copy(pushConfigured = push.configured, systemAllowed = push.notificationsAllowed()) }
+            cachedMe(store)?.let { me -> _state.update { it.copy(settings = me.settings.notifications) } }
+            runCatching { fetchMe(api, store, local) }.onSuccess { me -> _state.update { it.copy(settings = me.settings.notifications) } }
+            devices.sync()
+        }
+    }
+
+    fun setDocumentReady(on: Boolean) = save(_state.value.settings.copy(documentReady = on))
+    fun setShowTitles(on: Boolean) = save(_state.value.settings.copy(showTitles = on))
+
+    private fun save(next: app.docvault.data.auth.NotificationSettings) {
+        val before = _state.value.settings
+        _state.update { it.copy(settings = next, error = null) }
+        viewModelScope.launch {
+            try {
+                val me = api.updateNotifications(next)
+                store.putSetting(ME_KEY, json.encodeToString(MeDto.serializer(), me))
+            } catch (e: ApiException) {
+                _state.update { it.copy(settings = before, error = PrivacyCopy.error(e)) }
+            }
+        }
+    }
+}

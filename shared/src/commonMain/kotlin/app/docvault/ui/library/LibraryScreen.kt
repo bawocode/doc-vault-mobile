@@ -83,6 +83,15 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
     val allCategories by vm.categories.collectAsStateWithLifecycle()
     var refreshing by remember { mutableStateOf(false) }
     val launchPicker = rememberDocumentPicker { picked -> if (picked.isNotEmpty()) picker.add(picked) }
+    val launchPhotos = app.docvault.platform.rememberPhotoPicker { picked -> if (picked.isNotEmpty()) picker.add(picked) }
+    val launchScan = app.docvault.platform.rememberDocumentScanner { scanned -> if (scanned.isNotEmpty()) picker.add(scanned) }
+    // After the first upload, ask once to show "documents ready" notifications (Android 13+ prompt).
+    val offline = koinInject<app.docvault.data.offline.OfflineStore>()
+    val devices = koinInject<app.docvault.data.notify.DeviceSync>()
+    val askNotifications = app.docvault.platform.rememberNotificationPermission { scope.launch { devices.sync() } }
+    // Files shared from other apps (Stage 9) open the Add-Picker, as if picked here.
+    val shared by app.docvault.data.documents.IncomingShares.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) { if (shared.isNotEmpty()) picker.add(app.docvault.data.documents.IncomingShares.take()) }
 
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
@@ -180,10 +189,12 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
     }
 
     if (addSheet) {
-        AddSheet(onDismiss = { addSheet = false }, onChooseFiles = {
-            addSheet = false
-            launchPicker()
-        })
+        AddSheet(
+            onDismiss = { addSheet = false },
+            onChooseFiles = { addSheet = false; launchPicker() },
+            onPhotos = launchPhotos?.let { launch -> { addSheet = false; launch() } },
+            onScan = launchScan?.let { launch -> { addSheet = false; launch() } },
+        )
     }
     if (pickState.items.isNotEmpty()) {
         Dialog(onDismissRequest = picker::cancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -198,6 +209,10 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                     val links = pickState.links
                     scope.launch {
                         picker.confirm()
+                        if (offline.setting("notifications_asked") == null) {
+                            offline.putSetting("notifications_asked", "1")
+                            askNotifications()
+                        }
                         val text = listOfNotNull(
                             uploads.takeIf { it > 0 }?.let { "$it uploading" },
                             links.takeIf { it > 0 }?.let { "$it linked" },

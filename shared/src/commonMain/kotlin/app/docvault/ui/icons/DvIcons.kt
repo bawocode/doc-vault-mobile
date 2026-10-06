@@ -63,6 +63,18 @@ object DvIcons {
         moveTo(4f, 7f); lineTo(20f, 7f); moveTo(9f, 7f); lineTo(9f, 4f); lineTo(15f, 4f); lineTo(15f, 7f)
         moveTo(6f, 7f); lineTo(7f, 20f); lineTo(17f, 20f); lineTo(18f, 7f)
     }
+    // Photo: a frame with a mountain and sun.
+    val Photo = icon("Photo", filled = false) {
+        moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 19f); lineTo(4f, 19f); close()
+        moveTo(4f, 16f); lineTo(9f, 11f); lineTo(13f, 15f); lineTo(15.5f, 12.5f); lineTo(20f, 17f)
+        moveTo(15f, 8.5f); lineTo(15.1f, 8.5f)
+    }
+    // Scan: four corner brackets around a line.
+    val Scan = icon("Scan", filled = false) {
+        moveTo(4f, 9f); lineTo(4f, 4f); lineTo(9f, 4f); moveTo(15f, 4f); lineTo(20f, 4f); lineTo(20f, 9f)
+        moveTo(20f, 15f); lineTo(20f, 20f); lineTo(15f, 20f); moveTo(9f, 20f); lineTo(4f, 20f); lineTo(4f, 15f)
+        moveTo(7f, 12f); lineTo(17f, 12f)
+    }
     val Chevron = icon("Chevron", filled = false) { moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f) }
     // Share: a box with an arrow leaving it (the system "share" glyph, platform-neutral).
     val Share = icon("Share", filled = false) {

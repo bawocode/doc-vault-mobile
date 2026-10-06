@@ -155,7 +155,7 @@ private fun shortDate(iso: String) = runCatching { formatShortDate(iso) }.getOrD
 // ---- Profile (SCR-p38) ------------------------------------------------------------------------
 
 @Composable
-fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit) {
+fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit, onNotifications: () -> Unit = {}, onSignInMethods: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val deviceAuth = rememberDeviceAuth()
     val scope = rememberCoroutineScope()
@@ -173,6 +173,8 @@ fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit) {
             }
         },
         onClearOffline = vm::clearOffline,
+        onNotifications = onNotifications,
+        onSignInMethods = onSignInMethods,
     ) {
         MobileDataRow()
         DiagnosticsRow()
@@ -188,6 +190,8 @@ fun ProfileContent(
     onPrivacy: () -> Unit,
     onLock: (Boolean) -> Unit,
     onClearOffline: () -> Unit,
+    onNotifications: () -> Unit = {},
+    onSignInMethods: () -> Unit = {},
     footer: @Composable () -> Unit = {},
 ) {
     val c = DocVaultTheme.colors
@@ -212,7 +216,7 @@ fun ProfileContent(
             Group {
                 SettingRow("Storage", "${PrivacyCopy.storage(me)}\n${PrivacyCopy.counts(me)}")
                 SettingRow("Plan", if (me.plan == "free") "Free" else me.plan.replaceFirstChar { it.uppercase() })
-                SettingRow("Sign-in methods", PrivacyCopy.signedInWith(me.signInMethods))
+                SettingRow("Sign-in methods", PrivacyCopy.signedInWith(me.signInMethods), onClick = onSignInMethods)
             }
         }
         Group {
@@ -230,6 +234,7 @@ fun ProfileContent(
                     )
                 },
             )
+            SettingRow("Notifications", "Documents ready · Export ready", onClick = onNotifications)
             SettingRow("Appearance", "Follows system (light / dark)")
             SettingRow(
                 "Offline documents",
@@ -597,5 +602,96 @@ fun LockScreen(onUnlocked: () -> Unit) {
         }
         Text("DocVault is locked", style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.padding(top = DvSpace.s4, bottom = DvSpace.s5))
         DvButton("Unlock", onClick = ask, fullWidth = false)
+    }
+}
+
+// ---- Notifications (SCR-p44) ------------------------------------------------------------------
+
+@Composable
+fun NotificationsScreen(vm: NotificationsViewModel, onBack: () -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val ask = app.docvault.platform.rememberNotificationPermission { vm.refresh() }
+    LaunchedEffect(Unit) { vm.refresh() }
+    NotificationsContent(state, onBack, onAllow = ask, onDocumentReady = vm::setDocumentReady, onShowTitles = vm::setShowTitles)
+}
+
+@Composable
+fun NotificationsContent(
+    state: NotificationsState,
+    onBack: () -> Unit,
+    onAllow: () -> Unit,
+    onDocumentReady: (Boolean) -> Unit,
+    onShowTitles: (Boolean) -> Unit,
+) {
+    val c = DocVaultTheme.colors
+    Page(onBack) {
+        Title("Notifications", "A short note when something you started has finished.")
+        when {
+            !state.pushConfigured -> Text(
+                "Notifications aren't set up in this version of the app yet. Your choices below are saved and apply once they are.",
+                style = DocVaultTheme.type.bodySmall, color = c.textSecondary, modifier = Modifier.padding(bottom = DvSpace.s4),
+            )
+            !state.systemAllowed -> Column(Modifier.padding(bottom = DvSpace.s4)) {
+                Text("Notifications are off for DocVault on this phone.", style = DocVaultTheme.type.bodySmall, color = c.textBody)
+                Spacer(Modifier.height(DvSpace.s2))
+                DvButton("Allow notifications", onClick = onAllow, variant = ButtonVariant.Secondary)
+            }
+        }
+        Group {
+            SettingRow(
+                "Documents ready",
+                "When files you added have been read · batched, one note per minute at most",
+                trailing = { Switch(checked = state.documentReady, onCheckedChange = onDocumentReady, colors = brandSwitchColors()) },
+            )
+            SettingRow(
+                "Show document titles",
+                if (state.showTitles) "“Lease Agreement” is ready" else "1 document is ready",
+                trailing = { Switch(checked = state.showTitles, onCheckedChange = onShowTitles, enabled = state.documentReady, colors = brandSwitchColors()) },
+            )
+            SettingRow("Export ready", "Always sent: you asked for it")
+        }
+        ErrorLine(state.error)
+    }
+}
+
+// ---- Sign-in methods (PROF-1, Stage 9) --------------------------------------------------------
+
+@Composable
+fun SignInMethodsScreen(vm: app.docvault.ui.auth.SignInMethodsViewModel, onBack: () -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val native = app.docvault.platform.rememberNativeAuth(null)
+    val c = DocVaultTheme.colors
+    var removing by remember { mutableStateOf<app.docvault.data.auth.PasskeyDto?>(null) }
+    Page(onBack) {
+        Title("Sign-in methods", "Ways you can get into your account.")
+        Group {
+            state.methods.filter { it != "passkey" }.forEach { m ->
+                SettingRow(app.docvault.ui.auth.NativeCopy.method(m), if (m == "email") "A 6-digit code sent to your email" else "Linked")
+            }
+            state.passkeys.orEmpty().forEach { p ->
+                SettingRow(
+                    p.label?.let { "Passkey · $it" } ?: "Passkey",
+                    p.lastUsedAt?.let { "Last used ${shortDate(it)}" } ?: "Added ${shortDate(p.createdAt)}",
+                    trailing = { TextButton(onClick = { removing = p }) { Text("Remove", style = DocVaultTheme.type.label, color = c.statusError) } },
+                )
+            }
+        }
+        if (state.serverPasskeys && native.passkeys) {
+            Text(
+                "A passkey lets you sign in with your fingerprint, face or screen lock — no code to wait for.",
+                style = DocVaultTheme.type.bodySmall, color = c.textBody, modifier = Modifier.padding(bottom = DvSpace.s3),
+            )
+            DvButton("Add a passkey", onClick = { vm.addPasskey(native::createPasskey, "This phone") }, loading = state.busy)
+        }
+        ErrorLine(state.error)
+    }
+    removing?.let { p ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remove this passkey?") },
+            text = { Text("You can still sign in with an email code. To remove it from the phone too, delete it in your password manager.") },
+            confirmButton = { TextButton(onClick = { removing = null; vm.remove(p.id) }) { Text("Remove", color = c.statusError) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+        )
     }
 }

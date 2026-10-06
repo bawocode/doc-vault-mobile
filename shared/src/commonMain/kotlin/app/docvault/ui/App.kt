@@ -79,6 +79,8 @@ import kotlinx.coroutines.launch
 @Serializable data object ExportRoute
 @Serializable data object SharedLinksRoute
 @Serializable data object DeleteAllRoute
+@Serializable data object NotificationsRoute
+@Serializable data object SignInMethodsRoute
 /** A conversation; `question` is asked on arrival when the conversation is new. */
 @Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
@@ -152,6 +154,13 @@ private fun MainShell() {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { library.runForeground() }
     }
+    // This phone's push token on the server (Stage 9): on start, when it rotates, and after a permission change.
+    val devices = koinInject<app.docvault.data.notify.DeviceSync>()
+    val push = koinInject<app.docvault.platform.PushTokens>()
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { devices.sync() }
+    }
+    LaunchedEffect(push) { push.refreshed.collect { devices.sync() } }
     val thumbnails = koinInject<Thumbnails>()
     // Card thumbnails anywhere in the shell (Library, Search) come from one cache.
     ProvideThumbnails({ card -> thumbnails.load(card.id, card.thumbnailVersion) }) { Shell() }
@@ -166,7 +175,7 @@ private fun Shell() {
         // A category's page and the manage screen belong to the Categories tab.
         val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 1
         else if (dest?.hasRoute(ConversationRoute::class) == true) 2
-        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class).any { d.hasRoute(it) } } == true) 3
+        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class, NotificationsRoute::class, SignInMethodsRoute::class).any { d.hasRoute(it) } } == true) 3
         else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let {
@@ -186,6 +195,14 @@ private fun Shell() {
                 }
             },
         ) { padding ->
+            // A notification tap opens its document (AppLinks is filled by the platform entry point).
+            val linked by app.docvault.data.notify.AppLinks.document.collectAsStateWithLifecycle()
+            LaunchedEffect(linked) {
+                linked?.let { id ->
+                    app.docvault.data.notify.AppLinks.consumed()
+                    nav.navigate(ViewerRoute(id))
+                }
+            }
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
                 composable<LibraryRoute> {
                     LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) })
@@ -233,7 +250,16 @@ private fun Shell() {
                         onBack = { nav.popBackStack() },
                     )
                 }
-                composable<ProfileRoute> { ProfileScreen(koinViewModel(), onPrivacy = { nav.navigate(PrivacyRoute) }) }
+                composable<ProfileRoute> {
+                    ProfileScreen(
+                        koinViewModel(),
+                        onPrivacy = { nav.navigate(PrivacyRoute) },
+                        onNotifications = { nav.navigate(NotificationsRoute) },
+                        onSignInMethods = { nav.navigate(SignInMethodsRoute) },
+                    )
+                }
+                composable<NotificationsRoute> { app.docvault.ui.profile.NotificationsScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
+                composable<SignInMethodsRoute> { app.docvault.ui.profile.SignInMethodsScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
                 composable<PrivacyRoute> {
                     PrivacyScreen(
                         koinViewModel(),

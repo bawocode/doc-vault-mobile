@@ -7,6 +7,8 @@
     <!-- Background uploads run as a foreground service (WorkManager long-running worker, Stage 7). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Android 13+: asked after the first upload, so "documents ready" notifications can show. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".DocVaultApplication"
@@ -25,7 +27,27 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share to DocVault (Stage 9): PDFs, Word files and photos (photos become one PDF). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
+        <!-- FCM token rotation and notifications while the app is open (Stage 9). -->
+        <service
+            android:name="app.docvault.platform.DocVaultMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="documents" />
         <!-- WorkManager's foreground service hosts upload workers; Android 14+ needs its type declared. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

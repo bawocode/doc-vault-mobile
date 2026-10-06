@@ -77,9 +77,20 @@ private fun PageTitle(text: String) {
     )
 }
 
-/** Onboarding (SCR-p6). Apple/Google sign-in arrive in Stage 9; email is the only path for now. */
+/**
+ * Onboarding (SCR-p6). Google and passkey buttons appear when the server offers them and the phone
+ * can do them (Stage 9); email always works.
+ */
 @Composable
-fun OnboardingScreen(onContinueWithEmail: () -> Unit) {
+fun OnboardingScreen(
+    onContinueWithEmail: () -> Unit,
+    showGoogle: Boolean = false,
+    showPasskey: Boolean = false,
+    busy: String? = null,
+    error: String? = null,
+    onGoogle: () -> Unit = {},
+    onPasskey: () -> Unit = {},
+) {
     val c = DocVaultTheme.colors
     AuthPage(onBack = null) {
         Box(Modifier.size(64.dp).background(c.brandPrimary, RoundedCornerShape(DvRadius.lg)), contentAlignment = Alignment.Center) {
@@ -109,7 +120,18 @@ fun OnboardingScreen(onContinueWithEmail: () -> Unit) {
                 modifier = Modifier.padding(start = DvSpace.s3),
             )
         }
-        DvButton("Continue with email", onContinueWithEmail)
+        if (showGoogle) {
+            DvButton("Continue with Google", onGoogle, variant = ButtonVariant.Secondary, loading = busy == "google", enabled = busy == null)
+            Spacer(Modifier.height(DvSpace.s3))
+        }
+        if (showPasskey) {
+            DvButton("Sign in with a passkey", onPasskey, variant = ButtonVariant.Secondary, loading = busy == "passkey", enabled = busy == null)
+            Spacer(Modifier.height(DvSpace.s3))
+        }
+        DvButton("Continue with email", onContinueWithEmail, enabled = busy == null)
+        error?.let {
+            Text(it, style = DocVaultTheme.type.bodySmall, color = c.statusError, modifier = Modifier.padding(top = DvSpace.s3))
+        }
         Spacer(Modifier.height(DvSpace.s6))
     }
 }

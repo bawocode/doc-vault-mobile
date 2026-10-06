@@ -27,5 +27,7 @@
   "export.json": "ExportDto",
   "exports.json": "ExportListDto",
   "reauth-token.json": "ReauthTokenDto",
-  "deletion-receipt.json": "DeletionReceiptDto"
+  "deletion-receipt.json": "DeletionReceiptDto",
+  "auth-providers.json": "AuthProvidersDto",
+  "passkeys.json": "PasskeyListDto"
 }

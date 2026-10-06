@@ -20,3 +20,7 @@ xcuserdata/
 DerivedData/
 # Stage 3 evidence: holds tokens for a local test user; never commit
 androidApp/src/androidTest/assets/p1exit-manifest.json
+
+# Account files you place yourself (Stage 9); never committed.
+google-services.json
+GoogleService-Info.plist

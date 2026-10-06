@@ -12,6 +12,7 @@ import platform.Foundation.NSUserDomainMask
 
 fun iosPlatformModule() = module {
     single<NetworkMonitor> { IosNetworkMonitor() }
+    single<PushTokens> { NoPushTokens }
     // Background URLSession uploads are not built yet: uploads run while the app is open (Stage 7 note).
     single<app.docvault.data.offline.BackgroundUploader> { app.docvault.data.offline.ForegroundOnlyUploader }
     single<SecureStore> { KeychainSecureStore() }

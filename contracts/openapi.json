@@ -64,6 +64,25 @@
         ],
         "type": "object"
       },
+      "AuthProvidersDto": {
+        "properties": {
+          "methods": {
+            "description": "Sign-in methods this server has switched on",
+            "example": [
+              "email",
+              "google"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "methods"
+        ],
+        "type": "object"
+      },
       "BasedOnDto": {
         "properties": {
           "documents": {
@@ -1492,8 +1511,33 @@
           },
           "researchFinished": {
             "type": "boolean"
+          },
+          "showTitles": {
+            "description": "Document titles in notification text (default on)",
+            "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "OidcSignInDto": {
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/DeviceDto"
+          },
+          "idToken": {
+            "description": "ID token from the native Google / Apple sign-in",
+            "type": "string"
+          },
+          "nonce": {
+            "description": "The raw nonce the app generated for this sign-in",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idToken",
+          "nonce",
+          "device"
+        ],
         "type": "object"
       },
       "PartNumbersDto": {
@@ -1522,6 +1566,103 @@
         },
         "required": [
           "parts"
+        ],
+        "type": "object"
+      },
+      "PasskeyDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "createdAt",
+          "lastUsedAt"
+        ],
+        "type": "object"
+      },
+      "PasskeyListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PasskeyDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PasskeyLoginDto": {
+        "properties": {
+          "challengeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceDto"
+          },
+          "response": {
+            "description": "AuthenticationResponseJSON",
+            "type": "object"
+          }
+        },
+        "required": [
+          "challengeId",
+          "response",
+          "device"
+        ],
+        "type": "object"
+      },
+      "PasskeyLoginOptionsDto": {
+        "properties": {
+          "challengeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "options": {
+            "description": "PublicKeyCredentialRequestOptionsJSON",
+            "type": "object"
+          }
+        },
+        "required": [
+          "challengeId",
+          "options"
+        ],
+        "type": "object"
+      },
+      "PasskeyRegisterDto": {
+        "properties": {
+          "label": {
+            "example": "Pixel 8",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "response": {
+            "description": "RegistrationResponseJSON from the platform credential API",
+            "type": "object"
+          }
+        },
+        "required": [
+          "response"
         ],
         "type": "object"
       },
@@ -2139,6 +2280,30 @@
         },
         "type": "object"
       },
+      "UpdateDeviceDto": {
+        "properties": {
+          "appVersion": {
+            "example": "0.9.0",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "type": "string"
+          },
+          "pushToken": {
+            "description": "FCM/APNs token; null when notifications are off",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "platform"
+        ],
+        "type": "object"
+      },
       "UpdateDocumentDto": {
         "properties": {
           "keyPoints": {
@@ -2376,6 +2541,37 @@
         ]
       }
     },
+    "/v1/auth/apple": {
+      "post": {
+        "operationId": "AuthController_apple",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcSignInDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/auth/email/start": {
       "post": {
         "operationId": "AuthController_start",
@@ -2431,6 +2627,37 @@
         ]
       }
     },
+    "/v1/auth/google": {
+      "post": {
+        "operationId": "AuthController_google",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcSignInDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/auth/logout": {
       "post": {
         "operationId": "AuthController_logout",
@@ -2455,6 +2682,195 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/login/options": {
+      "post": {
+        "operationId": "AuthController_passkeyLoginOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyLoginOptionsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/login/verify": {
+      "post": {
+        "operationId": "AuthController_passkeyLogin",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyLoginDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/register/options": {
+      "post": {
+        "operationId": "AuthController_passkeyRegisterOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "PublicKeyCredentialCreationOptionsJSON"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/register/verify": {
+      "post": {
+        "operationId": "AuthController_passkeyRegister",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegisterDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkeys": {
+      "get": {
+        "operationId": "AuthController_passkeyList",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkeys/{id}": {
+      "delete": {
+        "operationId": "AuthController_passkeyRemove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/providers": {
+      "get": {
+        "operationId": "AuthController_methods",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProvidersDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
         "tags": [
           "auth"
         ]
@@ -2916,6 +3332,44 @@
         ],
         "tags": [
           "ask"
+        ]
+      }
+    },
+    "/v1/devices/{installId}": {
+      "put": {
+        "operationId": "DevicesController_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeviceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "account"
         ]
       }
     },

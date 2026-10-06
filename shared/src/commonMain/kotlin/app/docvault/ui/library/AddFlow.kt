@@ -47,31 +47,39 @@ import app.docvault.ui.theme.DvSize
 import app.docvault.ui.theme.DvSpace
 import app.docvault.ui.theme.tabular
 
-/** Add sheet (SCR-p18). Photos and camera scanning arrive with their stages; Files is the Stage 2 path. */
+/** Add sheet (SCR-p18): Files, plus Photos and Scan where the phone offers them (null = hidden). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(onDismiss: () -> Unit, onChooseFiles: () -> Unit) {
+fun AddSheet(onDismiss: () -> Unit, onChooseFiles: () -> Unit, onPhotos: (() -> Unit)? = null, onScan: (() -> Unit)? = null) {
     val c = DocVaultTheme.colors
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
         Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6)) {
             Text(LibraryCopy.ADD, style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.semantics { heading() })
             Text(LibraryCopy.ADD_BODY, style = DocVaultTheme.type.bodySmall, color = c.textBody, modifier = Modifier.padding(top = DvSpace.s2))
-            Row(
-                Modifier.fillMaxWidth().padding(top = DvSpace.s4)
-                    .border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.md))
-                    .clickable(onClickLabel = LibraryCopy.ADD_FILES, role = Role.Button, onClick = onChooseFiles)
-                    .heightIn(min = DvSize.control).padding(DvSpace.s4),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(40.dp).background(c.brandTint, RoundedCornerShape(DvRadius.md)), contentAlignment = Alignment.Center) {
-                    Icon(DvIcons.Folder, contentDescription = null, tint = c.brandPrimary, modifier = Modifier.size(DvSize.icon))
-                }
-                Column(Modifier.padding(start = DvSpace.s3)) {
-                    Text(LibraryCopy.ADD_FILES, style = DocVaultTheme.type.section, color = c.textPrimary)
-                    Text(LibraryCopy.ADD_FILES_HINT, style = DocVaultTheme.type.meta, color = c.textSecondary)
-                }
-            }
+            AddOption(DvIcons.Folder, LibraryCopy.ADD_FILES, LibraryCopy.ADD_FILES_HINT, onChooseFiles)
+            onPhotos?.let { AddOption(DvIcons.Photo, LibraryCopy.ADD_PHOTOS, LibraryCopy.ADD_PHOTOS_HINT, it) }
+            onScan?.let { AddOption(DvIcons.Scan, LibraryCopy.ADD_SCAN, LibraryCopy.ADD_SCAN_HINT, it) }
             Text(LibraryCopy.ADD_SHARE_HINT, style = DocVaultTheme.type.meta, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s4))
+        }
+    }
+}
+
+@Composable
+private fun AddOption(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, hint: String, onClick: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(top = DvSpace.s3)
+            .border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.md))
+            .clickable(onClickLabel = title, role = Role.Button, onClick = onClick)
+            .heightIn(min = DvSize.control).padding(DvSpace.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).background(c.brandTint, RoundedCornerShape(DvRadius.md)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = c.brandPrimary, modifier = Modifier.size(DvSize.icon))
+        }
+        Column(Modifier.padding(start = DvSpace.s3)) {
+            Text(title, style = DocVaultTheme.type.section, color = c.textPrimary)
+            Text(hint, style = DocVaultTheme.type.meta, color = c.textSecondary)
         }
     }
 }

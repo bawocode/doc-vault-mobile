@@ -48,12 +48,17 @@ class ContractFixturesTest {
         assertTrue(s.isNewUser)
     }
 
-    @Test fun meDecodesIgnoringSettingsTheAppDoesNotModelYet() {
-        // `settings` is server-side preference state the app doesn't render until Stage 8.
-        val raw = ApiJson.parseToJsonElement(read("me.json")).jsonObject
-        val me = strict.decodeFromJsonElement(MeDto.serializer(), JsonObject(raw - "settings"))
+    @Test fun meDecodesWithNotificationSettings() {
+        val me = strict.decodeFromString<MeDto>(read("me.json"))
+        assertEquals(true, me.settings.notifications.documentReady)
         assertEquals(listOf("email"), me.signInMethods)
         assertEquals(null, me.displayName)
+    }
+
+    @Test fun stage9AuthPayloadsDecode() {
+        assertEquals(listOf("email", "passkey", "google"), strict.decodeFromString<app.docvault.data.auth.AuthProvidersDto>(read("auth-providers.json")).methods)
+        val keys = strict.decodeFromString<app.docvault.data.auth.PasskeyListDto>(read("passkeys.json")).items
+        assertEquals(listOf("Pixel 8", null), keys.map { it.label })
     }
 
     @Test fun privacyPayloadsDecode() {

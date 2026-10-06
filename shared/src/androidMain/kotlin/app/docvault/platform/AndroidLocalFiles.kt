@@ -44,6 +44,9 @@ class AndroidLocalFiles(context: Context) : LocalFiles {
         }
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
         val (pages, thumb) = if (isPdf(file)) pdfInfo(target, documentId) else null to null
+        // A photo PDF or shared copy made by DocVault is no longer needed once staged.
+        Uri.parse(file.uri).takeIf { it.scheme == "file" }?.path?.let { File(it) }
+            ?.takeIf { it.canonicalPath.startsWith(captureDir(app).canonicalPath) }?.delete()
         StagedFile(target.absolutePath, size, sha, pages, thumb)
     }
 
@@ -127,6 +130,7 @@ class AndroidLocalFiles(context: Context) : LocalFiles {
             uploads.deleteRecursively()
             thumbs.deleteRecursively()
             viewer.deleteRecursively()
+            captureDir(app).deleteRecursively()
         }
     }
 }

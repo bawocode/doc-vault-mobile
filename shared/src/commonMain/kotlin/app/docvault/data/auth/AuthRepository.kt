@@ -36,8 +36,26 @@ class AuthRepository(
     suspend fun requestCode(email: String) = api().startEmail(email.trim())
 
     suspend fun verifyCode(email: String, code: String) {
+        complete(api().verifyEmail(email.trim(), code, device()))
+    }
+
+    /** Sign-in methods this server offers ("email" always; Stage 9 adds google / passkey / apple). */
+    suspend fun providers(): List<String> = runCatching { api().providers() }.getOrDefault(listOf("email"))
+
+    suspend fun signInWithGoogle(idToken: String, nonce: String) = complete(api().google(idToken, nonce, device()))
+
+    suspend fun passkeyChallenge(): PasskeyLoginOptionsDto = api().passkeyLoginOptions()
+
+    /** Passkey sign-in: the system sheet already answered the server's challenge. */
+    suspend fun signInWithPasskey(challengeId: String, response: kotlinx.serialization.json.JsonObject) =
+        complete(api().passkeyLogin(challengeId, response, device()))
+
+    private fun device(): DeviceDto {
         val platform = if (currentPlatform == PlatformKind.Ios) "ios" else "android"
-        val s = api().verifyEmail(email.trim(), code, DeviceDto(sessions.installId(), platform, appVersion))
+        return DeviceDto(sessions.installId(), platform, appVersion)
+    }
+
+    private suspend fun complete(s: SessionDto) {
         sessions.save(StoredSession(s.accessToken, s.refreshToken, s.user.id, s.user.email))
         api().resetAuthCache()
         _state.value = AuthState.SignedIn(s.user.id, s.user.email)

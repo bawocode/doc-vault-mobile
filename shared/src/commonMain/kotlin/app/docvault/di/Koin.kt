@@ -54,6 +54,12 @@ import app.docvault.ui.library.OfflineQueueViewModel
 import app.docvault.ui.ask.ConversationViewModel
 import app.docvault.ui.ask.SavedAnswers
 import org.koin.dsl.module
+import app.docvault.data.notify.DeviceSync
+import app.docvault.ui.auth.OnboardingViewModel
+import app.docvault.ui.auth.SignInMethodsViewModel
+import app.docvault.ui.profile.NotificationsViewModel
+import app.docvault.platform.PlatformKind
+import app.docvault.platform.currentPlatform
 import app.docvault.data.privacy.AppLock
 import app.docvault.data.privacy.PrivacyApi
 import app.docvault.ui.profile.DeleteAllViewModel
@@ -62,7 +68,8 @@ import app.docvault.ui.profile.PrivacyViewModel
 import app.docvault.ui.profile.ProfileViewModel
 import app.docvault.ui.profile.SharedLinksViewModel
 
-data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String)
+/** googleServerClientId: Google sign-in's web client id; null = Google sign-in hidden (Stage 9). */
+data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String, val googleServerClientId: String? = null)
 
 fun appModule(config: AppConfig) = module {
     single { config }
@@ -92,6 +99,7 @@ fun appModule(config: AppConfig) = module {
     single { DocumentsApi(get(), get(named("transfer"))) }
     single { AskApi(get()) }
     single { PrivacyApi(get()) }
+    single { DeviceSync(get(), get(), get(), get(), if (currentPlatform == PlatformKind.Ios) "ios" else "android", config.appVersion) }
     single { AppLock(get(), get(named("app")), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SyncEngine(get(), get(), afterPage = { page -> get<Outbox>().reapply(page.documents) }) }
     single { UploadQueue(get(), get(), get(), network = get<NetworkMonitor>().status, wifiOnly = get<UploadSettings>().wifiOnly) }
@@ -126,6 +134,9 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::ExportViewModel)
     viewModelOf(::SharedLinksViewModel)
     viewModelOf(::DeleteAllViewModel)
+    viewModelOf(::NotificationsViewModel)
+    viewModelOf(::OnboardingViewModel)
+    viewModelOf(::SignInMethodsViewModel)
 }
 
 /** Called once from Application.onCreate (Android) and the iOS App initialiser. */
