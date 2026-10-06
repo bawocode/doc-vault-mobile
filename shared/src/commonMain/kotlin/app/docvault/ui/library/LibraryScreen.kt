@@ -32,6 +32,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -126,11 +130,23 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
         onReview = { card -> scope.launch { reviewOf = vm.document(card.id) } },
         onMove = { card -> scope.launch { moveOf = vm.document(card.id) } },
         onShare = { card -> shareOf = card },
+        onDropOnCategory = { card, categoryId ->
+            scope.launch {
+                val before = vm.document(card.id)?.categoryIds ?: return@launch
+                if (before == listOf(categoryId)) return@launch
+                val name = allCategories.firstOrNull { it.id == categoryId }?.name ?: "the category"
+                vm.setCategories(card.id, listOf(categoryId)) // a move, like "Move to category…" with one pick
+                val undo = snackbar.showSnackbar("Moved \"${card.title}\" to $name", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                if (undo == SnackbarResult.ActionPerformed) vm.setCategories(card.id, before)
+            }
+        },
     )
     val c = DocVaultTheme.colors
+    val drag = remember { CardDragState() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
 
     run {
-        Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
+        Box(Modifier.fillMaxSize().background(c.bgCanvas).onGloballyPositioned { origin = it.positionInRoot() }) {
             Column(Modifier.fillMaxSize()) {
                 Header(
                     state,
@@ -171,13 +187,15 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                             verticalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
                         ) {
                             items(state.cards, key = { it.id }) { card ->
-                                DocumentCard(card, actions, selecting = state.selecting, selected = card.id in state.selected, onToggle = vm::toggle)
+                                DocumentCard(card, actions, selecting = state.selecting, selected = card.id in state.selected, onToggle = vm::toggle, drag = drag)
                             }
                         }
                     }
                 }
             }
-            if (!state.selecting) {
+            DropTray(drag, allCategories, Modifier.align(Alignment.BottomCenter))
+            DragGhost(drag, origin)
+            if (!state.selecting && !drag.moving) {
                 FloatingActionButton(
                     onClick = { addSheet = true },
                     containerColor = c.brandPrimary,

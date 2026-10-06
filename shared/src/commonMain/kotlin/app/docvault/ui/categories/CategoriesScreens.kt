@@ -37,6 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -71,7 +79,7 @@ data class CategoryKey(val id: String?)
 private fun docs(n: Int) = if (n == 1) "1 document" else "$n documents"
 
 @Composable
-private fun categoryTint(colorKey: String) =
+internal fun categoryTint(colorKey: String) =
     DocVaultTheme.colors.category[CategoryColor.entries.firstOrNull { it.key == colorKey } ?: CategoryColor.Slate]!!
 
 /** Categories (SCR-p35): one tile per category, sub-categories named on their parent, Uncategorised. */
@@ -237,6 +245,11 @@ fun ManageCategoriesScreen(vm: CategoriesViewModel, onDone: () -> Unit) {
     var nesting by remember { mutableStateOf<CategoryDto?>(null) }
     var creating by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    // Drag-to-reorder (SCR-p36): the handle moves the row; on release it lands next to the nearest
+    // sibling. Touch only — the arrows are the accessible path, so the handle is hidden from TalkBack.
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragY by remember { mutableStateOf(0f) }
+    val centers = remember { mutableStateMapOf<String, Float>() }
     CategoryMessages(vm, snackbar)
     Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
         LazyColumn(contentPadding = PaddingValues(DvSpace.pageInset), verticalArrangement = Arrangement.spacedBy(DvSpace.s2), modifier = Modifier.fillMaxSize()) {
@@ -245,18 +258,41 @@ fun ManageCategoriesScreen(vm: CategoriesViewModel, onDone: () -> Unit) {
                     Text("Edit categories", style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
                     TextButton(onClick = onDone) { Text("Done", style = DocVaultTheme.type.section) }
                 }
-                Text("Use the arrows to reorder. Tap a name to rename. Nesting is one level deep.", style = DocVaultTheme.type.meta, color = c.textSecondary)
+                Text("Drag the handle to reorder, or use the arrows. Tap a name to rename. Nesting is one level deep.", style = DocVaultTheme.type.meta, color = c.textSecondary)
             }
             items(state.tiles, key = { it.category.id }) { tile ->
                 val cat = tile.category
                 val siblings = state.tiles.filter { it.category.parentId == cat.parentId }
                 val index = siblings.indexOfFirst { it.category.id == cat.id }
+                val lifted = dragging == cat.id
                 Row(
                     Modifier.fillMaxWidth().padding(start = (tile.depth * 24).dp)
-                        .background(c.bgSurface, RoundedCornerShape(DvRadius.md)).border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.md))
-                        .padding(start = DvSpace.s3),
+                        .onGloballyPositioned { if (!lifted) centers[cat.id] = it.boundsInRoot().center.y }
+                        .zIndex(if (lifted) 1f else 0f)
+                        .graphicsLayer { translationY = if (lifted) dragY else 0f; shadowElevation = if (lifted) 8f else 0f; shape = RoundedCornerShape(DvRadius.md) }
+                        .background(c.bgSurface, RoundedCornerShape(DvRadius.md)).border(1.dp, if (lifted) c.borderFocus else c.borderDefault, RoundedCornerShape(DvRadius.md)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Box(
+                        Modifier.size(DvSize.touchMin).clearAndSetSemantics {}.pointerInput(cat.id) {
+                            detectVerticalDragGestures(
+                                onDragStart = { dragging = cat.id; dragY = 0f },
+                                onVerticalDrag = { change, dy -> change.consume(); dragY += dy },
+                                onDragEnd = {
+                                    val from = centers[cat.id]
+                                    if (from != null) {
+                                        val landing = from + dragY
+                                        val target = siblings.minByOrNull { kotlin.math.abs((centers[it.category.id] ?: Float.MAX_VALUE) - landing) }
+                                        val to = siblings.indexOf(target)
+                                        if (to >= 0 && to != index) vm.move(cat.id, to - index)
+                                    }
+                                    dragging = null; dragY = 0f
+                                },
+                                onDragCancel = { dragging = null; dragY = 0f },
+                            )
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("⠿", style = DocVaultTheme.type.section, color = c.textSecondary) }
                     Column(Modifier.weight(1f).clickable(onClickLabel = "Rename", role = Role.Button) { renaming = cat }.padding(vertical = DvSpace.s2)) {
                         Text(cat.name, style = DocVaultTheme.type.body, color = c.textPrimary)
                         val parent = state.tiles.firstOrNull { it.category.id == cat.parentId }?.category?.name

@@ -31,6 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +74,8 @@ data class CardActions(
     val onKeepFile: (String) -> Unit = {},
     val onReview: (CardModel) -> Unit = {},
     val onMove: (CardModel) -> Unit = {},
+    /** Dropped on a category tile while dragging (CAT-4). */
+    val onDropOnCategory: (CardModel, String) -> Unit = { _, _ -> },
     /** "Share link…" (PRIV-5); null hides it (screens without the share dialog). */
     val onShare: ((CardModel) -> Unit)? = null,
 )
@@ -82,10 +93,18 @@ fun DocumentCard(
     selected: Boolean = false,
     onToggle: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Drag onto a category tile (Library only); null where there are no drop targets. */
+    drag: CardDragState? = null,
 ) {
     val c = DocVaultTheme.colors
     var menu by remember { mutableStateOf(false) }
-    Box(modifier) {
+    var rootPos by remember { mutableStateOf(Offset.Zero) }
+    val draggable = drag != null && !selecting && (card is CardModel.Ready || card is CardModel.Processing)
+    val draggingMe = drag?.card?.id == card.id
+    // Long-press opens the menu; moving the finger after the press turns it into a drag instead.
+    if (draggingMe && drag?.moving == true) LaunchedEffect(Unit) { menu = false }
+    val haptics = LocalHapticFeedback.current
+    Box(modifier.graphicsLayer { alpha = if (draggingMe && drag?.moving == true) 0.4f else 1f }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -107,6 +126,18 @@ fun DocumentCard(
                         stateDescription = if (selected) "Selected" else "Not selected"
                     }
                 }
+                .onGloballyPositioned { rootPos = it.positionInRoot() }
+                .then(
+                    if (!draggable) Modifier
+                    else Modifier.pointerInput(card.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { at -> haptics.performHapticFeedback(HapticFeedbackType.LongPress); drag!!.start(card, rootPos + at) },
+                            onDrag = { change, by -> change.consume(); drag!!.move(by) },
+                            onDragEnd = { drag!!.drop()?.let { (dropped, categoryId) -> actions.onDropOnCategory(dropped, categoryId) } },
+                            onDragCancel = { drag!!.cancel() },
+                        )
+                    },
+                )
                 .padding(DvSpace.s4),
         ) {
             // The visible header is drawn only; TalkBack hears card.spokenSummary() once, on the card.
