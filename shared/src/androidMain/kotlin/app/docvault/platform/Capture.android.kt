@@ -108,6 +108,7 @@ fun importShared(context: Context, uris: List<Uri>): List<PickedFile> {
                 resolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } } ?: error("unreadable")
                 files += PickedFile(Uri.fromFile(out).toString(), name, out.length(), type.ifEmpty { null })
             }.onFailure { Logger.w { "a shared file could not be read: ${it::class.simpleName}" } }
+            else -> Logger.i { "share ignored: type '$type' is not PDF, Word or an image" }
         }
     }
     if (images.isNotEmpty()) imagesToPdf(context, images, "Photos ${today()}.pdf")?.let { files += it }
