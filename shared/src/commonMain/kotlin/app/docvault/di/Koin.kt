@@ -15,6 +15,15 @@ import app.docvault.data.documents.Thumbnails
 import app.docvault.data.documents.UploadQueue
 import app.docvault.data.remote.createTransferClient
 import org.koin.core.qualifier.named
+import app.docvault.data.offline.OfflineStore
+import app.docvault.data.offline.Outbox
+import app.docvault.data.offline.SqlOfflineStore
+import app.docvault.data.offline.UploadSettings
+import app.docvault.platform.NetworkMonitor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlin.time.Clock
 import app.docvault.data.search.LocalSearch
 import app.docvault.data.search.SearchStore
 import app.docvault.data.search.SqlSearchStore
@@ -41,7 +50,9 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.module.dsl.viewModel
 import app.docvault.data.ask.AskApi
 import app.docvault.ui.ask.AskHomeViewModel
+import app.docvault.ui.library.OfflineQueueViewModel
 import app.docvault.ui.ask.ConversationViewModel
+import app.docvault.ui.ask.SavedAnswers
 import org.koin.dsl.module
 
 data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String)
@@ -51,6 +62,11 @@ fun appModule(config: AppConfig) = module {
     single { createDatabase(get()) }
     single<LocalData> { SqlLocalData(get()) { get<LibraryController>().wipe() } }
     single<LibraryStore> { SqlLibraryStore(get()) }
+    // App-lifetime scope for settings flows (not tied to a screen).
+    single(named("app")) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single<OfflineStore> { SqlOfflineStore(get()) }
+    single { UploadSettings(get(), get(named("app"))) }
+    single { Outbox(get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SessionStore(get()) }
     single {
         val sessions: SessionStore = get()
@@ -68,23 +84,30 @@ fun appModule(config: AppConfig) = module {
     single { AuthApi(get()) }
     single { DocumentsApi(get(), get(named("transfer"))) }
     single { AskApi(get()) }
-    single { SyncEngine(get(), get()) }
-    single { UploadQueue(get(), get(), get()) }
+    single { SyncEngine(get(), get(), afterPage = { page -> get<Outbox>().reapply(page.documents) }) }
+    single { UploadQueue(get(), get(), get(), network = get<NetworkMonitor>().status, wifiOnly = get<UploadSettings>().wifiOnly) }
     single { ProgressTracker() }
     single { EventsClient(get(), get()) }
     single { Thumbnails(get(), get()) }
     single<SearchStore> { SqlSearchStore(get()) }
     single { LocalSearch(get(), get()) }
     single { DocumentCache(get(), get(), get()) }
-    single { LibraryController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single {
+        LibraryController(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            outbox = get(), offline = get(), network = get(), settings = get(), background = get(),
+        )
+    }
     single { HealthApi(get()) }
     single { AuthRepository(api = { get() }, sessions = get(), local = get(), appVersion = config.appVersion) }
     viewModelOf(::DiagnosticsViewModel)
     viewModelOf(::AskHomeViewModel)
-    viewModel { (conversationId: String, question: String?) -> ConversationViewModel(conversationId, question, get()) }
+    single { SavedAnswers(get()) }
+    viewModel { (conversationId: String, question: String?) -> ConversationViewModel(conversationId, question, get(), get()) }
     viewModelOf(::SignInViewModel)
     viewModelOf(::CodeViewModel)
     viewModelOf(::LibraryViewModel)
+    viewModelOf(::OfflineQueueViewModel)
     viewModelOf(::AddPickerViewModel)
     viewModelOf(::SearchViewModel)
     viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get()) }

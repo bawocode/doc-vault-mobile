@@ -103,6 +103,8 @@ fun buildCards(
     uploadProgress: Map<String, UploadProgress>,
     live: Map<String, DocumentProgress>,
     categories: List<CategoryDto>,
+    /** Documents whose file is saved on this phone ("Available offline", OFF-5). */
+    cached: Set<String> = emptySet(),
 ): List<CardModel> {
     val serverIds = docs.mapTo(HashSet()) { it.id }
     val byId = categories.associateBy { it.id }
@@ -111,9 +113,13 @@ fun buildCards(
         val sent = p?.bytesSent ?: (u.partsDone.size * (u.partSize ?: 0L)).coerceAtMost(u.sizeBytes)
         val fraction = if (u.sizeBytes > 0) (sent.toFloat() / u.sizeBytes).coerceIn(0f, 1f) else 0f
         val failure = if (u.state == UploadState.Failed) LibraryCopy.failure("upload", u.errorCode ?: "") else null
+        val pct = (fraction * 100).roundToInt()
+        val held = u.state == UploadState.Queued || u.state == UploadState.Uploading
         val status = when {
-            u.state == UploadState.Paused -> "Paused at ${(fraction * 100).roundToInt()} %"
-            else -> "Uploading ${(fraction * 100).roundToInt()} %"
+            u.state == UploadState.Paused -> "Paused at $pct %"
+            held && p?.waitingForWifi == true -> "Waiting for Wi-Fi" + if (pct > 0) " · $pct % sent" else ""
+            held && p?.waitingForNetwork == true -> if (pct > 0) "Waiting · $pct % sent" else "Waiting…"
+            else -> "Uploading $pct %"
         }
         CardModel.Uploading(
             id = u.documentId,
@@ -122,16 +128,16 @@ fun buildCards(
             hasLocalThumb = u.thumbPath != null,
             meta = "${LibraryCopy.kindName(u.fileType)} · ${LibraryCopy.size(u.sizeBytes)} · $status",
             paused = u.state == UploadState.Paused,
-            waitingForNetwork = p?.waitingForNetwork == true && u.state == UploadState.Uploading,
+            waitingForNetwork = held && (p?.waitingForNetwork == true || p?.waitingForWifi == true),
             failure = failure,
             fraction = fraction,
         )
     }
     val localIds = uploads.mapTo(HashSet()) { it.documentId }
-    return local + docs.map { d -> d.toCard(byId, live[d.id], hasLocalThumb = d.id in localIds) }
+    return local + docs.map { d -> d.toCard(byId, live[d.id], hasLocalThumb = d.id in localIds, cached = d.id in cached) }
 }
 
-private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: DocumentProgress?, hasLocalThumb: Boolean): CardModel {
+private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: DocumentProgress?, hasLocalThumb: Boolean, cached: Boolean = false): CardModel {
     val kind = LibraryCopy.kindName(fileType)
     val pagesOrSize = pageCount?.let(LibraryCopy::pages) ?: LibraryCopy.size(sizeBytes)
     return when (status) {
@@ -157,7 +163,7 @@ private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: Docum
             val category = names.firstOrNull()?.let { if (names.size > 1) "$it +${names.size - 1}" else it }
             CardModel.Ready(
                 id, title, fileType, thumbnailVersion, hasLocalThumb,
-                meta = "$kind · $pagesOrSize · ${formatShortDate(createdAt)}",
+                meta = "$kind · $pagesOrSize · ${formatShortDate(createdAt)}" + if (cached) " · ${LibraryCopy.AVAILABLE_OFFLINE}" else "",
                 category = category,
                 scanned = ocr,
                 fileOnly = indexStatus == "not_applicable",

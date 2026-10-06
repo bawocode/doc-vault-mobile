@@ -4,6 +4,11 @@ import kotlin.math.roundToInt
 
 /** Library strings. The app owns user-facing copy for every server code (api-contract §2). */
 object LibraryCopy {
+    const val AVAILABLE_OFFLINE = "Available offline"
+    fun offlineBanner(waiting: Int) = "Browsing and keyword search still work." +
+        if (waiting > 0) " ${if (waiting == 1) "1 upload" else "$waiting uploads"} will start when you reconnect." else ""
+    fun backOnline(sending: Int, total: Int) = "Uploads resumed · $sending of $total sending."
+    fun waitingRow(n: Int, wifi: Boolean) = (if (n == 1) "1 upload" else "$n uploads") + if (wifi) " waiting for Wi-Fi" else " waiting for connection"
     const val TITLE = "Library"
     const val EMPTY_TITLE = "Add your first documents"
     const val EMPTY_BODY = "PDF and Word files. Share from any app, or pick from Files."

@@ -9,4 +9,6 @@ fun androidPlatformModule(context: Context) = module {
     single<SecureStore> { KeystoreSecureStore(context.applicationContext) }
     single<LocalFiles> { AndroidLocalFiles(context.applicationContext) }
     single { DatabasePath { name -> context.applicationContext.getDatabasePath(name).absolutePath } }
+    single<NetworkMonitor> { AndroidNetworkMonitor(context.applicationContext) }
+    single<app.docvault.data.offline.BackgroundUploader> { WorkManagerUploader(context.applicationContext) }
 }

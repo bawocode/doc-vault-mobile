@@ -1,0 +1,74 @@
+-- Stage 7: offline. Settings, the outbox of edits made offline, and saved answers.
+
+-- Small app preferences (e.g. upload_on_mobile_data = 'true' | 'false').
+CREATE TABLE app_setting (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+setting:
+SELECT value FROM app_setting WHERE key = ?;
+
+putSetting:
+INSERT OR REPLACE INTO app_setting (key, value) VALUES (?, ?);
+
+clearSettings:
+DELETE FROM app_setting;
+
+-- Edits made without a connection (OFF-7). One row per document and field: a newer edit replaces the
+-- older one (last writer wins per field), so reconnecting sends only the final value of each field.
+CREATE TABLE outbox (
+  document_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (document_id, field)
+);
+
+putOutbox:
+INSERT OR REPLACE INTO outbox (document_id, field, value, updated_at) VALUES (?, ?, ?, ?);
+
+outbox:
+SELECT * FROM outbox ORDER BY updated_at, document_id, field;
+
+outboxFor:
+SELECT * FROM outbox WHERE document_id = ?;
+
+deleteOutbox:
+DELETE FROM outbox WHERE document_id = ? AND field = ? AND updated_at = ?;
+
+deleteOutboxFor:
+DELETE FROM outbox WHERE document_id = ?;
+
+outboxCount:
+SELECT count(*) FROM outbox;
+
+clearOutbox:
+DELETE FROM outbox;
+
+-- The most recent conversations as last seen online, for reading offline ("Saved answers").
+CREATE TABLE saved_answer (
+  conversation_id TEXT NOT NULL PRIMARY KEY,
+  json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+putSavedAnswer:
+INSERT OR REPLACE INTO saved_answer (conversation_id, json, updated_at) VALUES (?, ?, ?);
+
+savedAnswers:
+SELECT * FROM saved_answer ORDER BY updated_at DESC;
+
+savedAnswer:
+SELECT json FROM saved_answer WHERE conversation_id = ?;
+
+trimSavedAnswers:
+DELETE FROM saved_answer WHERE conversation_id NOT IN (
+  SELECT conversation_id FROM saved_answer ORDER BY updated_at DESC LIMIT ?
+);
+
+deleteSavedAnswer:
+DELETE FROM saved_answer WHERE conversation_id = ?;
+
+clearSavedAnswers:
+DELETE FROM saved_answer;

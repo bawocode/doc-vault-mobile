@@ -58,13 +58,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
+import app.docvault.data.documents.UploadWait
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Library (SCR-p17/p20): the live feed of cards, the Add flow, Select mode and delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}) {
+fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}, onQueue: () -> Unit = {}) {
     val vm = koinViewModel<LibraryViewModel>()
     val picker = koinViewModel<AddPickerViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -127,8 +128,14 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                     onMove = { moveSelected = state.selected },
                 )
                 if (!state.selecting && state.cards.isNotEmpty()) SearchBar(onSearch)
+                // Offline is a calm mode, not an error (DS-3 / OFF-4).
                 if (state.offline) {
-                    DvBanner("You're offline.", "Browsing still works; uploads wait for a connection.", BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
+                    DvBanner("You're offline.", LibraryCopy.offlineBanner(state.waitingUploads), BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
+                } else state.backOnline?.let { (sending, total) ->
+                    DvBanner("Back online.", LibraryCopy.backOnline(sending, total), BannerTone.Success, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
+                }
+                if (state.waitingUploads > 0 && state.waitingFor != null) {
+                    WaitingRow(LibraryCopy.waitingRow(state.waitingUploads, state.waitingFor == UploadWait.WiFi), onQueue)
                 }
                 PullToRefreshBox(
                     isRefreshing = refreshing,
@@ -253,6 +260,22 @@ private fun Header(state: LibraryState, onSelect: () -> Unit, onCancel: () -> Un
             }
             state.cards.isNotEmpty() -> TextButton(onClick = onSelect) { Text(LibraryCopy.SELECT, style = DocVaultTheme.type.section) }
         }
+    }
+}
+
+/** "2 uploads waiting for connection" (SCR-p11): opens the Waiting to upload screen. */
+@Composable
+private fun WaitingRow(text: String, onClick: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s1)
+            .background(c.bgSurface, RoundedCornerShape(DvRadius.md)).border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.md))
+            .clickable(onClickLabel = "View queue", role = Role.Button, onClick = onClick)
+            .heightIn(min = DvSize.touchMin).padding(horizontal = DvSpace.s3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = DocVaultTheme.type.bodySmall, color = c.textBody, modifier = Modifier.weight(1f))
+        Text("View", style = DocVaultTheme.type.label, color = c.brandPrimary)
     }
 }
 

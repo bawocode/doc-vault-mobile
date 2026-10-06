@@ -18,6 +18,7 @@ import app.docvault.data.auth.AuthState
 import app.docvault.ui.auth.AuthFlow
 import app.docvault.data.documents.LibraryController
 import app.docvault.ui.library.LibraryScreen
+import app.docvault.ui.library.OfflineQueueScreen
 import app.docvault.ui.library.ProvideThumbnails
 import app.docvault.data.documents.Thumbnails
 import app.docvault.ui.search.SearchScreen
@@ -37,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.docvault.ui.screens.SignOutRow
+import app.docvault.ui.screens.MobileDataRow
 import org.koin.compose.koinInject
 import app.docvault.ui.components.AdaptiveNavigationBar
 import app.docvault.ui.components.NavItem
@@ -63,6 +65,7 @@ import kotlinx.coroutines.launch
 @Serializable data object SearchRoute
 @Serializable data class CategoryRoute(val categoryId: String? = null)
 @Serializable data object ManageCategoriesRoute
+@Serializable data object OfflineQueueRoute
 /** A conversation; `question` is asked on arrival when the conversation is new. */
 @Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
@@ -128,7 +131,8 @@ private fun Shell() {
         else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let {
-            it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) || it.hasRoute(ConversationRoute::class)
+            it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) || it.hasRoute(ConversationRoute::class) ||
+                it.hasRoute(OfflineQueueRoute::class)
         } == true
         Scaffold(
             containerColor = DocVaultTheme.colors.bgCanvas,
@@ -145,7 +149,10 @@ private fun Shell() {
         ) { padding ->
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
                 composable<LibraryRoute> {
-                    LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) })
+                    LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) })
+                }
+                composable<OfflineQueueRoute> {
+                    OfflineQueueScreen(koinViewModel(), onBack = { nav.popBackStack() })
                 }
                 composable<SearchRoute> {
                     // The ViewModel lives in this back-stack entry: back from a result restores query + rows (VIEW-4).
@@ -163,7 +170,7 @@ private fun Shell() {
                 }
                 composable<ManageCategoriesRoute> { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) }
                 composable<AskRoute> {
-                    AskHomeScreen(koinViewModel()) { nav.navigate(ConversationRoute(it.conversationId, it.question)) }
+                    AskHomeScreen(koinViewModel(), onOpenConversation = { nav.navigate(ConversationRoute(it.conversationId, it.question)) }, onSearch = { nav.navigate(SearchRoute) })
                 }
                 composable<ConversationRoute> { e ->
                     val route = e.toRoute<ConversationRoute>()
@@ -190,6 +197,7 @@ private fun Shell() {
                 composable<ProfileRoute> {
                     PlaceholderScreen("Profile", DvIcons.Profile, "Your account and privacy settings.") {
                         DiagnosticsRow()
+                        MobileDataRow()
                         SignOutRow()
                     }
                 }

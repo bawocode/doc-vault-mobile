@@ -3,6 +3,7 @@ package app.docvault.data.documents
 import app.docvault.data.remote.ApiException
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -13,7 +14,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import app.docvault.platform.NetworkStatus
 import kotlinx.coroutines.launch
 
 /** Something the user should hear about (snackbars). */
@@ -23,20 +28,44 @@ sealed interface UploadOutcome {
     data class Failed(override val title: String, val code: String) : UploadOutcome
 }
 
-/** Live per-upload transfer state for the card ("Uploading 46 %", "Connection lost…"). */
-data class UploadProgress(val bytesSent: Long, val waitingForNetwork: Boolean = false)
+/** Why queued uploads aren't moving (offline queue, card labels). */
+enum class UploadWait { Network, WiFi }
+
+/** Live per-upload transfer state for the card ("Uploading 46 %", "Waiting for Wi-Fi"…). */
+data class UploadProgress(val bytesSent: Long, val waitingForNetwork: Boolean = false, val waitingForWifi: Boolean = false)
 
 /**
- * Foreground resumable uploads (data-flows §1). One file at a time, parts PUT straight to S3 with
- * presigned URLs. Progress is persisted per part, so pausing, losing the connection or killing the
- * app resumes from the last completed part; on resume the server's ListParts is the truth.
+ * Resumable uploads (data-flows §1). One file at a time, parts PUT straight to S3 with presigned URLs.
+ * Progress is persisted per part, so pausing, losing the connection or killing the app resumes from
+ * the last completed part; on resume the server's ListParts is the truth.
+ *
+ * Runs in the foreground ([run]) and from a background worker ([drain], Stage 7); a mutex makes sure
+ * only one of them uploads at a time. Nothing is sent offline, or on mobile data when the user chose
+ * "uploads wait for Wi-Fi".
  */
 class UploadQueue(
     private val api: DocumentsApi,
     private val store: LibraryStore,
     private val files: LocalFiles,
     private val retryDelayMs: (attempt: Int) -> Long = { attempt -> (2_000L shl attempt.coerceAtMost(5)).coerceAtMost(60_000L) },
+    private val network: StateFlow<NetworkStatus> = MutableStateFlow(NetworkStatus.Unknown),
+    private val wifiOnly: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
+    private val mutex = Mutex()
+    private val _completed = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    /** Document ids whose upload finished: queued offline edits can now be sent. */
+    val completed: SharedFlow<String> = _completed.asSharedFlow()
+
+    /** Why uploads can't run right now, or null if they can. */
+    fun blockedBy(): UploadWait? {
+        val n = network.value
+        return when {
+            !n.online -> UploadWait.Network
+            wifiOnly.value && !n.unmetered -> UploadWait.WiFi
+            else -> null
+        }
+    }
+
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val _progress = MutableStateFlow<Map<String, UploadProgress>>(emptyMap())
     val progress: StateFlow<Map<String, UploadProgress>> = _progress.asStateFlow()
@@ -72,18 +101,43 @@ class UploadQueue(
         finish(upload)
     }
 
-    /** Processes the queue until cancelled (foreground lifetime). */
+    /** Processes the queue until cancelled (foreground lifetime); re-checks when the network or setting changes. */
     suspend fun run() = coroutineScope {
+        launch { combine(network, wifiOnly) { _, _ -> }.collect { kick() } }
+        while (true) {
+            drain()
+            wake.receive()
+        }
+    }
+
+    /**
+     * Uploads everything that can go now, then returns: true when nothing is left waiting (queue empty,
+     * or only paused/failed items), false when uploads are held back by the network or the Wi-Fi rule.
+     */
+    suspend fun drain(): Boolean = mutex.withLock { coroutineScope { drainLocked(this) } }
+
+    private suspend fun drainLocked(scope: CoroutineScope): Boolean {
         while (true) {
             val next = store.allUploads().firstOrNull { it.state == UploadState.Queued || it.state == UploadState.Uploading }
-            if (next == null) {
-                wake.receive()
-                continue
-            }
-            val job = launch { process(next.documentId) }
+                ?: return true
+            val blocked = blockedBy()
+            markWaiting(blocked)
+            if (blocked != null) return false
+            val job = scope.launch { process(next.documentId) }
             current = next.documentId to job
             job.join()
             current = null
+        }
+    }
+
+    suspend fun hasWork(): Boolean = store.allUploads().any { it.state == UploadState.Queued || it.state == UploadState.Uploading }
+
+    private suspend fun markWaiting(blocked: UploadWait?) {
+        val waiting = store.allUploads().filter { it.state == UploadState.Queued || it.state == UploadState.Uploading }.map { it.documentId }
+        _progress.update { m ->
+            m + waiting.associateWith { id ->
+                (m[id] ?: UploadProgress(0)).copy(waitingForNetwork = blocked == UploadWait.Network, waitingForWifi = blocked == UploadWait.WiFi)
+            }
         }
     }
 
@@ -99,8 +153,10 @@ class UploadQueue(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException.Network) {
-                // "Connection lost during upload — resumes automatically" (DS-4): keep trying.
+                // "Connection lost during upload — resumes automatically" (DS-4): keep trying, unless the
+                // device is now offline or on mobile data with Wi-Fi-only on: then hand back and wait.
                 _progress.update { it + (id to (it[id] ?: UploadProgress(0)).copy(waitingForNetwork = true)) }
+                if (blockedBy() != null) return
                 delay(retryDelayMs(attempt++))
             } catch (e: ApiException.Http) {
                 if (e.code == "UPLOAD_INCOMPLETE" && attempt++ < 3) continue // re-read ListParts, send what's missing
@@ -183,6 +239,7 @@ class UploadQueue(
         val doc = api.completeUpload(upload.uploadId!!)
         store.upsert(doc)
         finish(upload)
+        _completed.tryEmit(upload.documentId)
     }
 
     private suspend fun finish(upload: PendingUpload) {
@@ -195,4 +252,7 @@ class UploadQueue(
         val sent = minOf(done.size * (upload.partSize ?: 0L), upload.sizeBytes)
         _progress.update { it + (upload.documentId to UploadProgress(sent)) }
     }
+
+    /** Sent bytes so far, from persisted parts (the queue screen shows "Waiting · 12 % sent" after a restart). */
+    fun sentBytes(upload: PendingUpload): Long = minOf(upload.partsDone.size * (upload.partSize ?: 0L), upload.sizeBytes)
 }

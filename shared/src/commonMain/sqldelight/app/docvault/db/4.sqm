@@ -1,0 +1,19 @@
+-- v4 → v5 (Stage 7): settings, offline outbox, saved answers. Mirrors Offline.sq.
+CREATE TABLE app_setting (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE outbox (
+  document_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (document_id, field)
+);
+
+CREATE TABLE saved_answer (
+  conversation_id TEXT NOT NULL PRIMARY KEY,
+  json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

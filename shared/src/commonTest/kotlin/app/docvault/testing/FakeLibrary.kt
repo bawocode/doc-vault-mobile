@@ -47,6 +47,11 @@ class FakeLibraryStore : LibraryStore {
     override suspend fun setPartsDone(id: String, parts: Set<Int>) = edit(id) { it.copy(partsDone = parts) }
     override suspend fun setUploadState(id: String, state: UploadState, errorCode: String?) = edit(id) { it.copy(state = state, errorCode = errorCode) }
     override suspend fun removeUpload(id: String) { ups.value = ups.value - id }
+    override suspend fun editPendingUpload(id: String, title: String, categoryIds: List<String>): Boolean {
+        val u = ups.value[id] ?: return false
+        ups.value = ups.value + (id to u.copy(title = title, categoryIds = categoryIds))
+        return u.uploadId == null
+    }
     override suspend fun clear() { docs.value = emptyMap(); cats.value = emptyMap(); ups.value = emptyMap(); savedCursor = null }
 
     private fun edit(id: String, f: (PendingUpload) -> PendingUpload) {

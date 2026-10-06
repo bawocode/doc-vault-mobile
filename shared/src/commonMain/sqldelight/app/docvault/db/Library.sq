@@ -115,3 +115,8 @@ DELETE FROM upload WHERE document_id = ?;
 
 clearUploads:
 DELETE FROM upload;
+
+-- Rename or recategorise a queued upload. Not started yet: sent with initiate. Already started: the
+-- row only updates the card, and the edit goes through the outbox once the upload completes.
+editPendingUpload:
+UPDATE upload SET title = ?, category_ids = ? WHERE document_id = ?;

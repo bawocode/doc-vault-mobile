@@ -52,6 +52,8 @@ import app.docvault.data.documents.CategoryDto
 import app.docvault.data.documents.DocumentDto
 import app.docvault.ui.components.BannerTone
 import app.docvault.ui.components.DvBanner
+import app.docvault.ui.components.ButtonVariant
+import app.docvault.ui.components.DvButton
 import app.docvault.ui.icons.DvIcons
 import app.docvault.ui.theme.DocVaultTheme
 import app.docvault.ui.theme.DvRadius
@@ -60,13 +62,13 @@ import app.docvault.ui.viewer.ViewerTarget
 
 /** Ask home (SCR-p28). */
 @Composable
-fun AskHomeScreen(vm: AskHomeViewModel, onOpenConversation: (AskHomeViewModel.Opened) -> Unit) {
+fun AskHomeScreen(vm: AskHomeViewModel, onOpenConversation: (AskHomeViewModel.Opened) -> Unit, onSearch: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val documents by vm.documents.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refresh() }
     LaunchedEffect(vm) { vm.opened.collect(onOpenConversation) }
-    AskHomeContent(state, documents, categories, vm::setScope, vm::ask, vm::open)
+    AskHomeContent(state, documents, categories, vm::setScope, vm::ask, vm::open, onSearch)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,6 +80,7 @@ fun AskHomeContent(
     onScope: (AskScope) -> Unit,
     onAsk: (String) -> Unit,
     onOpen: (ConversationDto) -> Unit,
+    onSearch: () -> Unit = {},
 ) {
     val c = DocVaultTheme.colors
     var picker by remember { mutableStateOf<String?>(null) }
@@ -98,15 +101,24 @@ fun AskHomeContent(
                 }
                 scopeText?.let { Text("Scope: $it", style = DocVaultTheme.type.meta, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s2)) }
             }
-            if (state.offline) item { DvBanner("Offline.", AskCopy.OFFLINE, BannerTone.Info) }
-            item { Text(AskCopy.intro(documents.size), style = DocVaultTheme.type.bodySmall, color = c.textBody) }
-            if (state.suggestions.isNotEmpty()) {
+            if (state.offline) {
+                // Connection required (p43): a calm state, with saved answers below — never an error.
+                item { ConnectionRequired(onSearch) }
+                if (state.saved.isNotEmpty()) {
+                    item { SectionLabel(AskCopy.SAVED) }
+                    items(state.saved, key = { "saved-${it.conversation.id}" }) { s ->
+                        RecentRow(s.conversation, "${scopeShort(s.conversation.scope, categories, documents)} · ${AskCopy.citations(s.citations)}") { onOpen(s.conversation) }
+                    }
+                }
+            }
+            if (!state.offline) item { Text(AskCopy.intro(documents.size), style = DocVaultTheme.type.bodySmall, color = c.textBody) }
+            if (!state.offline && state.suggestions.isNotEmpty()) {
                 item { SectionLabel(AskCopy.TRY_ASKING) }
                 items(state.suggestions, key = { "s-${it.text}" }) { s -> SuggestionRow(s) { onAsk(s.text) } }
             }
-            if (state.recent.isNotEmpty()) {
+            if (!state.offline && state.recent.isNotEmpty()) {
                 item { SectionLabel(AskCopy.RECENT) }
-                items(state.recent, key = { it.id }) { conv -> RecentRow(conv, scopeLabel(conv.scope, categories, documents)) { onOpen(conv) } }
+                items(state.recent, key = { it.id }) { conv -> RecentRow(conv, scopeShort(conv.scope, categories, documents)) { onOpen(conv) } }
             }
             state.error?.let { item { DvBanner("Couldn't start.", it, BannerTone.Error) } }
         }
@@ -124,6 +136,19 @@ fun AskHomeContent(
             documents.firstOrNull { it.id == id }?.let { onScope(AskScope.Document(it)) }
             picker = null
         }
+    }
+}
+
+@Composable
+private fun ConnectionRequired(onSearch: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Column(
+        Modifier.fillMaxWidth().background(c.infoTint.background, RoundedCornerShape(DvRadius.lg)).padding(DvSpace.s4),
+        verticalArrangement = Arrangement.spacedBy(DvSpace.s2),
+    ) {
+        Text(AskCopy.CONNECTION_REQUIRED, style = DocVaultTheme.type.cardTitle, color = c.infoTint.content, modifier = Modifier.semantics { heading() })
+        Text(AskCopy.CONNECTION_REQUIRED_BODY, style = DocVaultTheme.type.bodySmall, color = c.infoTint.content)
+        DvButton(AskCopy.SEARCH_INSTEAD, onSearch, variant = ButtonVariant.Secondary)
     }
 }
 

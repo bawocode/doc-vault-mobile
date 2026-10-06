@@ -6,7 +6,13 @@ import app.docvault.data.documents.DocumentDetailDto
 import app.docvault.data.documents.LibraryController
 import app.docvault.data.documents.LibraryStore
 import app.docvault.data.documents.SyncEngine
+import app.docvault.data.documents.UploadState
+import app.docvault.data.documents.UploadWait
+import app.docvault.data.search.SearchStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -20,23 +26,68 @@ data class LibraryState(
     val offline: Boolean = false,
     val selecting: Boolean = false,
     val selected: Set<String> = emptySet(),
+    /** Uploads not yet sent (queued or in progress), and why they're held back, if they are. */
+    val waitingUploads: Int = 0,
+    val waitingFor: UploadWait? = null,
+    /** Shown for a few seconds after reconnecting with uploads waiting: sending of total. */
+    val backOnline: Pair<Int, Int>? = null,
 )
 
-class LibraryViewModel(private val controller: LibraryController, private val store: LibraryStore) : ViewModel() {
+class LibraryViewModel(
+    private val controller: LibraryController,
+    private val store: LibraryStore,
+    private val search: SearchStore,
+) : ViewModel() {
     private val selection = MutableStateFlow<Set<String>?>(null) // null = not in Select mode
+    private val backOnline = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val cached = store.feed().mapLatest { search.cachedFiles().mapTo(HashSet()) { it.documentId } }
 
     private val cards = combine(
-        store.feed(), store.uploads(), controller.uploads.progress, controller.progress.progress, store.categories(),
-    ) { docs, uploads, sent, live, categories -> buildCards(docs, uploads, sent, live, categories) }
+        combine(store.feed(), store.uploads(), controller.uploads.progress) { d, u, p -> Triple(d, u, p) },
+        controller.progress.progress, store.categories(), cached,
+    ) { (docs, uploads, sent), live, categories, cachedIds -> buildCards(docs, uploads, sent, live, categories, cachedIds) }
 
-    val state: StateFlow<LibraryState> = combine(cards, selection, controller.sync.status) { cards, sel, sync ->
+    init {
+        // "Back online. Uploads resumed · 2 of 2 sending." for a few seconds after reconnecting.
+        viewModelScope.launch {
+            var wasOnline = controller.network.status.value.online
+            controller.network.status.collect { n ->
+                if (n.online && !wasOnline) {
+                    val ups = store.allUploads()
+                    val sending = ups.count { it.state == UploadState.Queued || it.state == UploadState.Uploading }
+                    if (sending > 0) {
+                        backOnline.value = sending to ups.size
+                        delay(6_000)
+                        backOnline.value = null
+                    }
+                }
+                wasOnline = n.online
+            }
+        }
+    }
+
+    val state: StateFlow<LibraryState> = combine(
+        cards, selection, controller.sync.status, controller.network.status,
+        combine(store.uploads(), controller.uploads.progress, backOnline) { u, p, b -> Triple(u, p, b) },
+    ) { cards, sel, sync, network, (uploads, progress, back) ->
         val ids = cards.mapTo(HashSet()) { it.id }
+        val waiting = uploads.filter { it.state == UploadState.Queued || it.state == UploadState.Uploading }
         LibraryState(
             loaded = true,
             cards = cards,
-            offline = (sync as? SyncEngine.Status.Failed)?.offline == true,
+            offline = !network.online || (sync as? SyncEngine.Status.Failed)?.offline == true,
             selecting = sel != null,
             selected = sel.orEmpty().filterTo(HashSet()) { it in ids },
+            waitingUploads = waiting.size,
+            waitingFor = when {
+                waiting.isEmpty() -> null
+                !network.online -> UploadWait.Network
+                waiting.any { progress[it.documentId]?.waitingForWifi == true } -> UploadWait.WiFi
+                else -> null
+            },
+            backOnline = back,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
 

@@ -68,6 +68,11 @@ interface LibraryStore {
     suspend fun setPartsDone(id: String, parts: Set<Int>)
     suspend fun setUploadState(id: String, state: UploadState, errorCode: String? = null)
     suspend fun removeUpload(id: String)
+    /**
+     * Renames or recategorises a queued upload. Returns true if it hasn't started on the server (the edit
+     * travels with initiate), false if it has started or doesn't exist (the edit needs the outbox).
+     */
+    suspend fun editPendingUpload(id: String, title: String, categoryIds: List<String>): Boolean
 
     suspend fun clear()
 }
@@ -169,6 +174,12 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
 
     override suspend fun removeUpload(id: String) {
         q.deleteUpload(id)
+    }
+
+    override suspend fun editPendingUpload(id: String, title: String, categoryIds: List<String>): Boolean {
+        val u = q.uploadById(id).executeAsOneOrNull() ?: return false
+        q.editPendingUpload(title, categoryIds.joinToString(","), id)
+        return u.upload_id == null
     }
 
     override suspend fun clear() {

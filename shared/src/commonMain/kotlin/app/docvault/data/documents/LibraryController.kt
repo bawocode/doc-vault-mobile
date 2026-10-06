@@ -1,6 +1,16 @@
 package app.docvault.data.documents
 
+import app.docvault.data.offline.BackgroundUploader
+import app.docvault.data.offline.OfflineStore
+import app.docvault.data.offline.Outbox
+import app.docvault.data.offline.UploadSettings
+import app.docvault.platform.NetworkMonitor
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -30,6 +40,13 @@ class LibraryController(
     val progress: ProgressTracker,
     val thumbnails: Thumbnails,
     private val cache: app.docvault.data.viewer.DocumentCache,
+    val outbox: Outbox,
+    private val offline: OfflineStore,
+    val network: NetworkMonitor,
+    val settings: UploadSettings,
+    private val background: BackgroundUploader,
+    /** False where uploads only run while the app is open (iOS for now): the queue screen says so. */
+    val backgroundUploads: Boolean = background !is app.docvault.data.offline.ForegroundOnlyUploader,
 ) {
     private val _messages = MutableSharedFlow<LibraryMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<LibraryMessage> = _messages.asSharedFlow()
@@ -39,6 +56,26 @@ class LibraryController(
         launch { events.run(onSync = sync::request) }
         launch { uploads.run() }
         launch { uploads.outcomes.collect { _messages.emit(LibraryMessage.Upload(it)) } }
+        // Queued edits go out once their upload completes, and whenever the connection comes back.
+        launch { uploads.completed.collect { outbox.flush() } }
+        launch {
+            network.status.map { it.online }.distinctUntilChanged().filter { it }.collect {
+                outbox.flush()
+                sync.request()
+            }
+        }
+        launch { outbox.refused.collect { _messages.emit(LibraryMessage.ActionFailed(it)) } }
+        // Anything still waiting carries on in the background when the app leaves the screen.
+        launch {
+            var lastWifiOnly: Boolean? = null
+            combine(store.uploads(), offline.outboxCount(), settings.wifiOnly) { ups, edits, wifiOnly ->
+                (ups.any { it.state == UploadState.Queued || it.state == UploadState.Uploading } || edits > 0) to wifiOnly
+            }.distinctUntilChanged().collect { (waiting, wifiOnly) ->
+                // Replace only when the network constraint changed; otherwise keep a running worker going.
+                if (waiting) background.schedule(wifiOnly, replace = lastWifiOnly != null && lastWifiOnly != wifiOnly)
+                lastWifiOnly = wifiOnly
+            }
+        }
         launch { runCatching { cache.sweep { store.document(it) != null } } } // 30-day viewer cache
         sync.request()
     }
@@ -69,8 +106,17 @@ class LibraryController(
 
     // --- Stage 4: card edits, tags, the categorise sheet, moving documents ------------------------
 
-    /** Inline edits (title / summary / key points); the server marks them user-edited (CARD-5). */
-    suspend fun edit(id: String, request: UpdateDocumentRequest) = act(id) { api.update(id, request) }
+    /**
+     * Inline edits; the server marks them user-edited (CARD-5). Title and summary work offline through
+     * the outbox (OFF-7); key-point edits need a connection.
+     */
+    suspend fun edit(id: String, request: UpdateDocumentRequest) {
+        if (request.keyPoints == null) outbox.edit(id, title = request.title, summary = request.summary)
+        else act(id) { api.update(id, request) }
+    }
+
+    /** Rename a card, including one still uploading or queued offline (SCR-p42). */
+    suspend fun rename(id: String, title: String) = outbox.edit(id, title = title.trim())
 
     suspend fun addTag(id: String, name: String) = act(id) { api.addTag(id, name) }
 
@@ -80,8 +126,12 @@ class LibraryController(
     suspend fun resolveSuggestion(id: String, action: String, categoryIds: List<String>? = null, keepTagIds: List<String>? = null) =
         act(id) { api.suggestion(id, SuggestionRequest(action, categoryIds, keepTagIds)) }
 
-    /** "Move to category…" (SCR-p36): set-replace the document's categories. */
-    suspend fun setCategories(id: String, categoryIds: List<String>) = act(id) { api.setCategories(id, categoryIds) }
+    /** "Move to category…" (SCR-p36): set-replace the document's categories. Works offline (OFF-7). */
+    suspend fun setCategories(id: String, categoryIds: List<String>) = outbox.edit(id, categoryIds = categoryIds)
+
+    /** What sign-out would discard (confirmation copy, OFF-8). */
+    suspend fun pendingWork(): Pair<Int, Int> =
+        store.allUploads().size to outbox.pending()
 
     /** Select mode → Move: adds the chosen categories to every selected document. */
     suspend fun addToCategories(ids: Collection<String>, categoryIds: List<String>): Int {
@@ -119,8 +169,12 @@ class LibraryController(
         null
     }
 
-    /** Sign-out (OFF-8): local rows, staged uploads, cached thumbnails, live hints. */
+    /** Sign-out (OFF-8): local rows, staged uploads, queued edits, saved answers, settings, cached files. */
     suspend fun wipe() {
+        background.cancel()
+        // Best effort: release half-finished multipart uploads on the server (no wait if offline).
+        for (u in store.allUploads()) u.uploadId?.let { id -> runCatching { withTimeout(3_000) { api.abortUpload(id) } } }
+        offline.clear()
         store.clear()
         files.wipe()
         thumbnails.clear()

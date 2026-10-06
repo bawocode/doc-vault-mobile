@@ -15,7 +15,12 @@ import kotlinx.coroutines.sync.withLock
  * than tombstone retention) triggers a full sync that drops anything the server no longer has —
  * without blanking the feed first.
  */
-class SyncEngine(private val api: DocumentsApi, private val store: LibraryStore) {
+class SyncEngine(
+    private val api: DocumentsApi,
+    private val store: LibraryStore,
+    /** After each page: re-applies edits still waiting in the outbox, so a sync never undoes them on screen. */
+    private val afterPage: suspend (SyncResponseDto) -> Unit = {},
+) {
     sealed interface Status {
         data object Idle : Status
         data object Syncing : Status
@@ -66,6 +71,7 @@ class SyncEngine(private val api: DocumentsApi, private val store: LibraryStore)
         do {
             val page = api.sync(cursor)
             store.applySyncPage(page)
+            afterPage(page)
             page.documents.mapTo(seen) { it.id }
             cursor = page.nextCursor
         } while (page.hasMore)

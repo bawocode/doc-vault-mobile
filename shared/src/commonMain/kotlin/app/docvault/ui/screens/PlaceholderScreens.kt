@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -95,12 +96,42 @@ fun DiagnosticsRow() {
     }
 }
 
-/** Profile footer (SCR-p38 "Sign out"): best-effort server logout, then a full local wipe. */
+/** "Upload on mobile data" (SCR-p42), also reachable from Profile until the full Profile screen (Stage 8). */
+@Composable
+fun MobileDataRow() {
+    val controller = koinInject<app.docvault.data.documents.LibraryController>()
+    val on by controller.settings.uploadOnMobileData.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val c = DocVaultTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = DvSpace.s4)
+            .background(c.bgSurface, RoundedCornerShape(DvRadius.md))
+            .heightIn(min = DvSize.touchMin).padding(horizontal = DvSpace.s3, vertical = DvSpace.s2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Upload on mobile data", style = DocVaultTheme.type.body, color = c.textPrimary)
+            Text(if (on) "On · uploads use Wi-Fi or mobile data" else "Off · uploads wait for Wi-Fi", style = DocVaultTheme.type.meta, color = c.textSecondary)
+        }
+        androidx.compose.material3.Switch(
+            checked = on,
+            onCheckedChange = { scope.launch { controller.settings.setUploadOnMobileData(it) } },
+            colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = c.brandPrimary, uncheckedThumbColor = c.textSecondary, uncheckedTrackColor = c.bgSubtle, uncheckedBorderColor = c.textSecondary),
+        )
+    }
+}
+
+/**
+ * Profile footer (SCR-p38 "Sign out"): best-effort server logout, then a full local wipe (OFF-8). When
+ * uploads or offline edits haven't reached the server, it asks first: those would be lost.
+ */
 @Composable
 fun SignOutRow() {
     val auth = koinInject<app.docvault.data.auth.AuthRepository>()
+    val controller = koinInject<app.docvault.data.documents.LibraryController>()
     val state by auth.state.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<Int, Int>?>(null) }
     val email = (state as? app.docvault.data.auth.AuthState.SignedIn)?.email ?: return
     Text(
         "Signed in as $email",
@@ -110,8 +141,37 @@ fun SignOutRow() {
     )
     app.docvault.ui.components.DvButton(
         label = "Sign out",
-        onClick = { scope.launch { auth.signOut() } },
+        onClick = {
+            scope.launch {
+                val pending = controller.pendingWork()
+                if (pending.first + pending.second > 0) confirm = pending else auth.signOut()
+            }
+        },
         variant = app.docvault.ui.components.ButtonVariant.Secondary,
         modifier = Modifier.padding(bottom = DvSpace.s4),
     )
+    confirm?.let { (uploads, edits) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(SignOutCopy.title(uploads, edits)) },
+            text = { Text(SignOutCopy.BODY) },
+            confirmButton = {
+                TextButton(onClick = { confirm = null; scope.launch { auth.signOut() } }) {
+                    Text("Sign out", color = DocVaultTheme.colors.statusError)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+object SignOutCopy {
+    fun title(uploads: Int, edits: Int): String {
+        val parts = listOfNotNull(
+            uploads.takeIf { it > 0 }?.let { if (it == 1) "1 waiting upload" else "$it waiting uploads" },
+            edits.takeIf { it > 0 }?.let { if (it == 1) "1 unsent edit" else "$it unsent edits" },
+        )
+        return "Sign out and discard ${parts.joinToString(" and ")}?"
+    }
+    const val BODY = "They haven't reached your library yet, so signing out removes them from this phone. Everything already in your library stays in your account."
 }

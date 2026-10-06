@@ -24,6 +24,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import app.docvault.data.ask.ConversationDetailDto
+import app.docvault.data.offline.OfflineStore
+import app.docvault.data.offline.SavedAnswer
+import app.docvault.data.remote.ApiJson
+import app.docvault.platform.NetworkMonitor
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -47,13 +53,23 @@ data class AskHomeState(
     val scope: AskScope = AskScope.All,
     val suggestions: List<AskSuggestionDto> = emptyList(),
     val recent: List<ConversationDto> = emptyList(),
+    /** Conversations saved on this phone, shown when offline ("Saved answers · available offline"). */
+    val saved: List<SavedConversation> = emptyList(),
     val offline: Boolean = false,
     val starting: Boolean = false,
     val error: String? = null,
 )
 
-/** Ask home (SCR-p28): scope, starter questions, recent conversations. */
-class AskHomeViewModel(private val api: AskApi, library: LibraryStore) : ViewModel() {
+/** A saved conversation's row: title, scope and how many citations its answers carry. */
+data class SavedConversation(val conversation: ConversationDto, val citations: Int)
+
+/** Ask home (SCR-p28, p43 offline): scope, starter questions, recent or saved conversations. */
+class AskHomeViewModel(
+    private val api: AskApi,
+    library: LibraryStore,
+    private val saved: SavedAnswers,
+    network: NetworkMonitor,
+) : ViewModel() {
     private val _state = MutableStateFlow(AskHomeState())
     val state: StateFlow<AskHomeState> = _state.asStateFlow()
     val documents: StateFlow<List<DocumentDto>> =
@@ -65,6 +81,15 @@ class AskHomeViewModel(private val api: AskApi, library: LibraryStore) : ViewMod
     private val _opened = MutableSharedFlow<Opened>(extraBufferCapacity = 1)
     val opened: SharedFlow<Opened> = _opened
 
+    init {
+        // Reconnecting refreshes; losing the connection switches to saved answers.
+        viewModelScope.launch {
+            network.status.map { it.online }.distinctUntilChanged().collect { online ->
+                if (online) refresh() else _state.update { it.copy(offline = true, saved = saved.list()) }
+            }
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             try {
@@ -72,7 +97,7 @@ class AskHomeViewModel(private val api: AskApi, library: LibraryStore) : ViewMod
                 val recent = api.conversations().items
                 _state.update { it.copy(suggestions = suggestions, recent = recent, offline = false) }
             } catch (e: ApiException.Network) {
-                _state.update { it.copy(offline = true) }
+                _state.update { it.copy(offline = true, saved = saved.list()) }
             } catch (e: ApiException.Http) {
                 _state.update { it.copy(offline = false) }
             }
@@ -126,6 +151,7 @@ class ConversationViewModel(
     private val conversationId: String,
     initialQuestion: String?,
     private val api: AskApi,
+    private val saved: SavedAnswers? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ConversationState())
     val state: StateFlow<ConversationState> = _state.asStateFlow()
@@ -135,17 +161,13 @@ class ConversationViewModel(
         viewModelScope.launch {
             try {
                 val c = api.conversation(conversationId)
-                val questions = c.messages.filter { it.role == "user" }
-                val answers = c.messages.filter { it.role == "assistant" }
-                val turns = questions.mapIndexed { i, q ->
-                    // Answers follow their question; a question without one was interrupted before it started.
-                    val a = answers.getOrNull(i)
-                    Turn(q.clientMessageId ?: q.id, q.content, a?.let(AnswerState::from) ?: AnswerState(status = AnswerStatus.Partial))
-                }
-                _state.update { it.copy(loading = false, scope = c.scope, turns = turns) }
-                initialQuestion?.takeIf { turns.isEmpty() }?.let { ask(it) }
+                saved?.save(c)
+                _state.update { it.copy(loading = false, scope = c.scope, turns = turnsOf(c)) }
+                initialQuestion?.takeIf { c.messages.isEmpty() }?.let { ask(it) }
             } catch (e: ApiException.Network) {
-                _state.update { it.copy(loading = false, offline = true) }
+                // Offline: show the copy saved on this phone, read-only (p43).
+                val c = saved?.get(conversationId)
+                _state.update { it.copy(loading = false, offline = true, scope = c?.scope ?: it.scope, turns = c?.let(::turnsOf) ?: emptyList()) }
             } catch (e: ApiException.Http) {
                 _state.update { it.copy(loading = false, notFound = e.status == 404) }
             }
@@ -183,6 +205,8 @@ class ConversationViewModel(
                 api.ask(conversationId, turn.question, turn.clientMessageId).collect { e -> updateLast { it.reduce(e) } }
                 // Stream ended without an end event: treat as interrupted.
                 updateLast { if (it.status == AnswerStatus.Streaming) it.interrupted() else it }
+                // Keep the finished answer readable offline.
+                saved?.let { s -> runCatching { s.save(api.conversation(conversationId)) } }
             } catch (e: ApiException.Network) {
                 val hadText = state.value.turns.last().answer.hasText
                 updateLast { it.interrupted() }
@@ -193,8 +217,41 @@ class ConversationViewModel(
         }
     }
 
+    private fun turnsOf(c: ConversationDetailDto): List<Turn> {
+        val questions = c.messages.filter { it.role == "user" }
+        val answers = c.messages.filter { it.role == "assistant" }
+        // Answers follow their question; a question without one was interrupted before it started.
+        return questions.mapIndexed { i, q ->
+            Turn(q.clientMessageId ?: q.id, q.content, answers.getOrNull(i)?.let(AnswerState::from) ?: AnswerState(status = AnswerStatus.Partial))
+        }
+    }
+
     private fun updateLast(f: (AnswerState) -> AnswerState) = _state.update { s ->
         if (s.turns.isEmpty()) s else s.copy(turns = s.turns.dropLast(1) + s.turns.last().let { it.copy(answer = f(it.answer)) })
+    }
+}
+
+/** The last 20 conversations as JSON on this phone (Stage 7, p43 "Saved answers · available offline"). */
+class SavedAnswers(private val store: OfflineStore) {
+    suspend fun save(c: ConversationDetailDto) {
+        if (c.messages.none { it.role == "assistant" }) return
+        store.putSavedAnswer(SavedAnswer(c.id, ApiJson.encodeToString(ConversationDetailDto.serializer(), c), c.updatedAt), keep = KEEP)
+    }
+
+    suspend fun get(id: String): ConversationDetailDto? =
+        store.savedAnswer(id)?.let { runCatching { ApiJson.decodeFromString(ConversationDetailDto.serializer(), it) }.getOrNull() }
+
+    suspend fun list(): List<SavedConversation> = store.savedAnswers().mapNotNull { row ->
+        runCatching { ApiJson.decodeFromString(ConversationDetailDto.serializer(), row.json) }.getOrNull()?.let { c ->
+            SavedConversation(
+                ConversationDto(c.id, c.scope, c.title, c.createdAt, c.updatedAt),
+                c.messages.sumOf { m -> m.citations.count { !it.deleted } },
+            )
+        }
+    }
+
+    companion object {
+        const val KEEP = 20
     }
 }
 
@@ -207,6 +264,11 @@ object AskCopy {
     const val PLACEHOLDER = "Ask about your documents…"
     const val FOLLOW_UP = "Ask a follow-up…"
     const val OFFLINE = "Ask needs a connection. Keyword search and your library still work."
+    const val CONNECTION_REQUIRED = "Connection required"
+    const val CONNECTION_REQUIRED_BODY = "Ask reads your documents on our servers, so it needs a connection. Your library and keyword search still work, and past answers are saved below."
+    const val SEARCH_INSTEAD = "Search by keyword instead"
+    const val SAVED = "Saved answers · available offline"
+    fun citations(n: Int) = if (n == 1) "1 citation" else "$n citations"
     const val START_FAILED = "That conversation couldn't be started. Try again."
     fun answering(n: Int) = if (n == 1) "Answering from 1 passage…" else "Answering from $n passages…"
     const val SEARCHING = "Looking through your documents…"
@@ -232,6 +294,14 @@ fun scopeLabel(scope: ScopeDto, categories: List<CategoryDto>, documents: List<D
     "document" -> documents.firstOrNull { it.id == scope.ids.firstOrNull() }?.title ?: "One document"
     "documents" -> "${scope.ids.size} documents"
     else -> "All documents · ${documents.size}"
+}
+
+/** Short scope for list rows ("Finance · 3 citations"): no counts. */
+fun scopeShort(scope: ScopeDto, categories: List<CategoryDto>, documents: List<DocumentDto>): String = when (scope.type) {
+    "category" -> categories.firstOrNull { it.id == scope.ids.firstOrNull() }?.name ?: "One category"
+    "document" -> documents.firstOrNull { it.id == scope.ids.firstOrNull() }?.title ?: "One document"
+    "documents" -> "${scope.ids.size} documents"
+    else -> "All documents"
 }
 
 /** Scope name inside a sentence ("Nothing in Finance answers this"). */
