@@ -11,6 +11,12 @@ class AnswerStateTest {
     private fun cite(i: Int, doc: String, title: String, page: Int) =
         AskEvent.Cite(i, "c$i", doc, title, page, "quote $i", listOf("Heading $i"), listOf(10, 20))
 
+    @Test fun theAllDocumentsScopeIsSentWithAnEmptyIdList() {
+        // The server rejects a scope without `ids` (400): found on the emulator, every new "All documents" conversation failed.
+        val body = app.docvault.data.remote.ApiJson.encodeToString(CreateConversationRequest.serializer(), CreateConversationRequest(ScopeDto.All))
+        assertEquals("""{"scope":{"type":"all","ids":[]}}""", body)
+    }
+
     @Test fun reducesTheStreamInOrder() {
         val events = listOf(
             AskEvent.Start("m1", passageCount = 4, documentCount = 2),

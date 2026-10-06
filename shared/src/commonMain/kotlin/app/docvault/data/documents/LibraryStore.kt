@@ -177,7 +177,7 @@ class SqlLibraryStore(private val db: DocVaultDatabase) : LibraryStore {
     }
 
     override suspend fun editPendingUpload(id: String, title: String, categoryIds: List<String>): Boolean {
-        val u = q.uploadById(id).executeAsOneOrNull() ?: return false
+        val u = q.uploadById(id).awaitAsOneOrNull() ?: return false
         q.editPendingUpload(title, categoryIds.joinToString(","), id)
         return u.upload_id == null
     }

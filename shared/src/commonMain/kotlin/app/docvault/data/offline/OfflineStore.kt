@@ -1,12 +1,14 @@
 package app.docvault.data.offline
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.cash.sqldelight.coroutines.mapToOne
 import app.docvault.db.DocVaultDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 /** A field edited offline, waiting to be sent (OFF-7). */
 data class OutboxEntry(val documentId: String, val field: String, val value: String, val updatedAt: Long)
@@ -40,18 +42,18 @@ interface OfflineStore {
 class SqlOfflineStore(private val db: DocVaultDatabase) : OfflineStore {
     private val q get() = db.offlineQueries
 
-    override suspend fun setting(key: String) = q.setting(key).executeAsOneOrNull()
+    override suspend fun setting(key: String) = q.setting(key).awaitAsOneOrNull()
     override suspend fun putSetting(key: String, value: String) {
         q.putSetting(key, value)
     }
-    override fun settingFlow(key: String): Flow<String?> = q.setting(key).asFlow().map { it.executeAsOneOrNull() }
+    override fun settingFlow(key: String): Flow<String?> = q.setting(key).asFlow().mapToOneOrNull(Dispatchers.IO)
 
     override suspend fun putOutbox(entry: OutboxEntry) {
         q.putOutbox(entry.documentId, entry.field, entry.value, entry.updatedAt)
     }
-    override suspend fun outbox() = q.outbox().executeAsList().map { OutboxEntry(it.document_id, it.field_, it.value_, it.updated_at) }
+    override suspend fun outbox() = q.outbox().awaitAsList().map { OutboxEntry(it.document_id, it.field_, it.value_, it.updated_at) }
     override suspend fun outboxFor(documentId: String) =
-        q.outboxFor(documentId).executeAsList().map { OutboxEntry(it.document_id, it.field_, it.value_, it.updated_at) }
+        q.outboxFor(documentId).awaitAsList().map { OutboxEntry(it.document_id, it.field_, it.value_, it.updated_at) }
     override suspend fun deleteOutbox(entry: OutboxEntry) {
         q.deleteOutbox(entry.documentId, entry.field, entry.updatedAt)
     }
@@ -66,8 +68,8 @@ class SqlOfflineStore(private val db: DocVaultDatabase) : OfflineStore {
             q.trimSavedAnswers(keep.toLong())
         }
     }
-    override suspend fun savedAnswers() = q.savedAnswers().executeAsList().map { SavedAnswer(it.conversation_id, it.json, it.updated_at) }
-    override suspend fun savedAnswer(conversationId: String) = q.savedAnswer(conversationId).executeAsOneOrNull()
+    override suspend fun savedAnswers() = q.savedAnswers().awaitAsList().map { SavedAnswer(it.conversation_id, it.json, it.updated_at) }
+    override suspend fun savedAnswer(conversationId: String) = q.savedAnswer(conversationId).awaitAsOneOrNull()
     override suspend fun deleteSavedAnswer(conversationId: String) {
         q.deleteSavedAnswer(conversationId)
     }

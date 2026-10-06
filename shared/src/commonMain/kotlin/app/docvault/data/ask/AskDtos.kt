@@ -1,11 +1,18 @@
 package app.docvault.data.ask
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Ask DTOs (api-contract §Ask; openapi.json). */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class ScopeDto(val type: String, val ids: List<String> = emptyList()) {
+data class ScopeDto(
+    val type: String,
+    // Always sent: the server requires `ids` (empty for "all"), and defaults are otherwise omitted.
+    @EncodeDefault val ids: List<String> = emptyList(),
+) {
     companion object {
         val All = ScopeDto("all")
         fun category(id: String) = ScopeDto("category", listOf(id))
