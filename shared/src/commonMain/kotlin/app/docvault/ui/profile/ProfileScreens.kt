@@ -373,7 +373,7 @@ fun SharedLinksScreen(vm: SharedLinksViewModel, onBack: () -> Unit) {
                 links.forEach { l ->
                     SettingRow(
                         l.documentTitle,
-                        if (l.active) "Expires ${shortDate(l.expiresAt)} · opened ${if (l.useCount == 1) "once" else "${l.useCount} times"}"
+                        if (l.active) "Expires ${shortDate(l.expiresAt)} · ${when (l.useCount) { 0 -> "not opened yet"; 1 -> "opened once"; else -> "opened ${l.useCount} times" }}"
                         else "Expired ${shortDate(l.expiresAt)}",
                         trailing = {
                             if (l.active) TextButton(onClick = { revoking = l }) { Text("Revoke", style = DocVaultTheme.type.label, color = c.statusError) }
