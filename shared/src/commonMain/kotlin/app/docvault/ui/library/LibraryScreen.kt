@@ -99,6 +99,8 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
         }
     }
 
+    var shareOf by remember { mutableStateOf<CardModel?>(null) }
+    shareOf?.let { card -> app.docvault.ui.profile.ShareLinkDialog(card.id, card.title, onDismiss = { shareOf = null }) }
     val actions = CardActions(
         onOpen = { card ->
             when (card) {
@@ -114,6 +116,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
         onKeepFile = vm::keepFileOnly,
         onReview = { card -> scope.launch { reviewOf = vm.document(card.id) } },
         onMove = { card -> scope.launch { moveOf = vm.document(card.id) } },
+        onShare = { card -> shareOf = card },
     )
     val c = DocVaultTheme.colors
 

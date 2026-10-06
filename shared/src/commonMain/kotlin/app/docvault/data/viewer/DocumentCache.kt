@@ -104,6 +104,17 @@ class DocumentCache(
         }
     }
 
+    /** Profile › Offline documents: how many files are on this phone and their size. */
+    suspend fun usage(): Pair<Int, Long> = store.cachedFiles().let { files -> files.size to files.sumOf { it.sizeBytes } }
+
+    /** Profile › Offline documents › Clear: they download again the next time they're opened. */
+    suspend fun clear() {
+        for (f in store.cachedFiles()) {
+            files.deleteDocumentFiles(f.documentId)
+            store.removeCachedFile(f.documentId)
+        }
+    }
+
     companion object {
         val RETENTION = 30.days
     }

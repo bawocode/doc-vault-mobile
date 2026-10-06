@@ -168,6 +168,8 @@ fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTar
     val allCategories = state.tiles.map { it.category }
     val cards = buildCards(inside, emptyList(), emptyMap(), emptyMap(), allCategories)
     var moveOf by remember { mutableStateOf<String?>(null) }
+    var shareOf by remember { mutableStateOf<CardModel?>(null) }
+    shareOf?.let { card -> app.docvault.ui.profile.ShareLinkDialog(card.id, card.title, onDismiss = { shareOf = null }) }
     val title = category?.name ?: "Uncategorised"
     Column(Modifier.fillMaxSize().background(c.bgCanvas)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1, vertical = DvSpace.s2), verticalAlignment = Alignment.CenterVertically) {
@@ -194,7 +196,7 @@ fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTar
                 }
             }
             items(cards, key = { it.id }) { card ->
-                DocumentCard(card, CardActions(onOpen = { if (it is CardModel.Ready) onOpen(ViewerTarget(it.id)) }, onMove = { moveOf = it.id }))
+                DocumentCard(card, CardActions(onOpen = { if (it is CardModel.Ready) onOpen(ViewerTarget(it.id)) }, onMove = { moveOf = it.id }, onShare = { shareOf = it }))
             }
             if (mightBelong.isNotEmpty()) {
                 item { Text("Might belong here", style = DocVaultTheme.type.label, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s4)) }

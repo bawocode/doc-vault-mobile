@@ -37,14 +37,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import app.docvault.ui.screens.SignOutRow
-import app.docvault.ui.screens.MobileDataRow
+import app.docvault.data.privacy.AppLock
+import app.docvault.data.privacy.LockState
+import app.docvault.ui.profile.AccountClosedScreen
+import app.docvault.ui.profile.DeleteAllScreen
+import app.docvault.ui.profile.ExportScreen
+import app.docvault.ui.profile.LockScreen
+import app.docvault.ui.profile.PrivacyScreen
+import app.docvault.ui.profile.ProfileScreen
+import app.docvault.ui.profile.SharedLinksScreen
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.LifecycleEventObserver
 import org.koin.compose.koinInject
 import app.docvault.ui.components.AdaptiveNavigationBar
 import app.docvault.ui.components.NavItem
 import app.docvault.ui.icons.DvIcons
-import app.docvault.ui.screens.DiagnosticsRow
-import app.docvault.ui.screens.PlaceholderScreen
 import app.docvault.ui.theme.DocVaultTheme
 import kotlinx.serialization.Serializable
 import app.docvault.data.ask.AskApi
@@ -66,6 +75,10 @@ import kotlinx.coroutines.launch
 @Serializable data class CategoryRoute(val categoryId: String? = null)
 @Serializable data object ManageCategoriesRoute
 @Serializable data object OfflineQueueRoute
+@Serializable data object PrivacyRoute
+@Serializable data object ExportRoute
+@Serializable data object SharedLinksRoute
+@Serializable data object DeleteAllRoute
 /** A conversation; `question` is asked on arrival when the conversation is new. */
 @Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
@@ -99,10 +112,35 @@ fun App() {
     DocVaultTheme {
         val auth = koinInject<AuthRepository>()
         val state by auth.state.collectAsStateWithLifecycle()
+        val closed by auth.closed.collectAsStateWithLifecycle()
         when (state) {
-            AuthState.SignedOut -> AuthFlow()
-            is AuthState.SignedIn -> MainShell()
+            AuthState.SignedOut -> closed?.let { AccountClosedScreen(it, onDone = auth::dismissClosed) } ?: AuthFlow()
+            is AuthState.SignedIn -> LockGate { MainShell() }
         }
+    }
+}
+
+/** App lock (AUTH-9): nothing of the library composes until the phone's own check passes. */
+@Composable
+private fun LockGate(content: @Composable () -> Unit) {
+    val lock = koinInject<AppLock>()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> lock.onBackground()
+                Lifecycle.Event.ON_START -> lock.onForeground()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val state by lock.state.collectAsStateWithLifecycle()
+    when (state) {
+        LockState.Loading -> Box(Modifier.fillMaxSize().background(DocVaultTheme.colors.bgCanvas))
+        LockState.Locked -> LockScreen(onUnlocked = lock::unlock)
+        LockState.Open -> content()
     }
 }
 
@@ -128,11 +166,12 @@ private fun Shell() {
         // A category's page and the manage screen belong to the Categories tab.
         val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 1
         else if (dest?.hasRoute(ConversationRoute::class) == true) 2
+        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class).any { d.hasRoute(it) } } == true) 3
         else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let {
             it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) || it.hasRoute(ConversationRoute::class) ||
-                it.hasRoute(OfflineQueueRoute::class)
+                it.hasRoute(OfflineQueueRoute::class) || it.hasRoute(DeleteAllRoute::class)
         } == true
         Scaffold(
             containerColor = DocVaultTheme.colors.bgCanvas,
@@ -194,12 +233,20 @@ private fun Shell() {
                         onBack = { nav.popBackStack() },
                     )
                 }
-                composable<ProfileRoute> {
-                    PlaceholderScreen("Profile", DvIcons.Profile, "Your account and privacy settings.") {
-                        DiagnosticsRow()
-                        MobileDataRow()
-                        SignOutRow()
-                    }
+                composable<ProfileRoute> { ProfileScreen(koinViewModel(), onPrivacy = { nav.navigate(PrivacyRoute) }) }
+                composable<PrivacyRoute> {
+                    PrivacyScreen(
+                        koinViewModel(),
+                        onBack = { nav.popBackStack() },
+                        onExport = { nav.navigate(ExportRoute) },
+                        onLinks = { nav.navigate(SharedLinksRoute) },
+                        onDeleteAll = { nav.navigate(DeleteAllRoute) },
+                    )
+                }
+                composable<ExportRoute> { ExportScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
+                composable<SharedLinksRoute> { SharedLinksScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
+                composable<DeleteAllRoute> {
+                    DeleteAllScreen(koinViewModel(), onBack = { nav.popBackStack() }, onExport = { nav.navigate(ExportRoute) })
                 }
             }
         }

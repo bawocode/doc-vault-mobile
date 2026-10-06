@@ -1,5 +1,5 @@
 {
-  "_comment": "Example API payloads → the OpenAPI component schema each must satisfy. Validated by scripts/check-api-fixtures.mjs; decoded by the Kotlin DTO contract test (apps/mobile ContractFixturesTest). Error envelopes are checked against the envelope schema in src/openapi-validator.js.",
+  "_comment": "Example API payloads \u2192 the OpenAPI component schema each must satisfy. Validated by scripts/check-api-fixtures.mjs; decoded by the Kotlin DTO contract test (apps/mobile ContractFixturesTest). Error envelopes are checked against the envelope schema in src/openapi-validator.js.",
   "session.json": "SessionDto",
   "me.json": "MeDto",
   "categories.json": "CategoryListDto",
@@ -21,5 +21,11 @@
   "conversation.json": "ConversationDto",
   "conversations.json": "ConversationListDto",
   "conversation-detail.json": "ConversationDetailDto",
-  "ask-suggestions.json": "AskSuggestionsDto"
+  "ask-suggestions.json": "AskSuggestionsDto",
+  "share-link-created.json": "CreatedShareLinkDto",
+  "share-links.json": "ShareLinkListDto",
+  "export.json": "ExportDto",
+  "exports.json": "ExportListDto",
+  "reauth-token.json": "ReauthTokenDto",
+  "deletion-receipt.json": "DeletionReceiptDto"
 }

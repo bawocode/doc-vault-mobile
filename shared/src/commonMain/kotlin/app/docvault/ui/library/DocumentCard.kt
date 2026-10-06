@@ -64,6 +64,8 @@ data class CardActions(
     val onKeepFile: (String) -> Unit = {},
     val onReview: (CardModel) -> Unit = {},
     val onMove: (CardModel) -> Unit = {},
+    /** "Share link…" (PRIV-5); null hides it (screens without the share dialog). */
+    val onShare: ((CardModel) -> Unit)? = null,
 )
 
 /**
@@ -140,6 +142,16 @@ fun DocumentCard(
                     onClick = {
                         menu = false
                         actions.onMove(card)
+                    },
+                )
+            }
+            if (card is CardModel.Ready && actions.onShare != null) {
+                DropdownMenuItem(
+                    text = { Text("Share link…") },
+                    leadingIcon = { Icon(DvIcons.Share, contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        actions.onShare(card)
                     },
                 )
             }

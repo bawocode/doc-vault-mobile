@@ -13,6 +13,9 @@ sealed interface AuthState {
     data class SignedIn(val userId: String, val email: String) : AuthState
 }
 
+/** Shown once after "Delete all data and close account" (SCR-p41), after this phone has been wiped. */
+data class ClosedAccount(val reference: String, val email: String, val documents: Int)
+
 /**
  * Owns the session lifecycle: sign-in, the refresh hook used by the HTTP client, and sign-out,
  * which wipes all local data (OFF-8). UI observes [state] to switch between auth and the app.
@@ -27,6 +30,8 @@ class AuthRepository(
         sessions.load()?.let { AuthState.SignedIn(it.userId, it.email) } ?: AuthState.SignedOut,
     )
     val state: StateFlow<AuthState> = _state.asStateFlow()
+    private val _closed = MutableStateFlow<ClosedAccount?>(null)
+    val closed: StateFlow<ClosedAccount?> = _closed.asStateFlow()
 
     suspend fun requestCode(email: String) = api().startEmail(email.trim())
 
@@ -50,6 +55,19 @@ class AuthRepository(
     suspend fun signOut() {
         sessions.load()?.let { s -> runCatching { api().logout(s.refreshToken) } }
         wipeLocal()
+    }
+
+    /**
+     * The server accepted the account deletion: wipe this phone now (so nothing syncs or retries with
+     * the revoked session), keeping only the receipt for the completion screen.
+     */
+    suspend fun accountClosed(receipt: ClosedAccount) {
+        _closed.value = receipt
+        wipeLocal()
+    }
+
+    fun dismissClosed() {
+        _closed.value = null
     }
 
     private suspend fun wipeLocal() {

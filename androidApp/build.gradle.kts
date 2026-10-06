@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.biometric) // FragmentActivity for BiometricPrompt
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)

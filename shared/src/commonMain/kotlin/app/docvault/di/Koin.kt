@@ -54,6 +54,13 @@ import app.docvault.ui.library.OfflineQueueViewModel
 import app.docvault.ui.ask.ConversationViewModel
 import app.docvault.ui.ask.SavedAnswers
 import org.koin.dsl.module
+import app.docvault.data.privacy.AppLock
+import app.docvault.data.privacy.PrivacyApi
+import app.docvault.ui.profile.DeleteAllViewModel
+import app.docvault.ui.profile.ExportViewModel
+import app.docvault.ui.profile.PrivacyViewModel
+import app.docvault.ui.profile.ProfileViewModel
+import app.docvault.ui.profile.SharedLinksViewModel
 
 data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String)
 
@@ -84,6 +91,8 @@ fun appModule(config: AppConfig) = module {
     single { AuthApi(get()) }
     single { DocumentsApi(get(), get(named("transfer"))) }
     single { AskApi(get()) }
+    single { PrivacyApi(get()) }
+    single { AppLock(get(), get(named("app")), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SyncEngine(get(), get(), afterPage = { page -> get<Outbox>().reapply(page.documents) }) }
     single { UploadQueue(get(), get(), get(), network = get<NetworkMonitor>().status, wifiOnly = get<UploadSettings>().wifiOnly) }
     single { ProgressTracker() }
@@ -112,6 +121,11 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::SearchViewModel)
     viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get()) }
     viewModelOf(::CategoriesViewModel)
+    viewModelOf(::ProfileViewModel)
+    viewModelOf(::PrivacyViewModel)
+    viewModelOf(::ExportViewModel)
+    viewModelOf(::SharedLinksViewModel)
+    viewModelOf(::DeleteAllViewModel)
 }
 
 /** Called once from Application.onCreate (Android) and the iOS App initialiser. */

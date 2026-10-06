@@ -454,6 +454,99 @@
         ],
         "type": "object"
       },
+      "CreatedShareLinkDto": {
+        "properties": {
+          "active": {
+            "description": "Not expired and not revoked",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "documentTitle": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "url": {
+            "description": "The link to send. Shown once: only a hash of its token is stored.",
+            "type": "string"
+          },
+          "useCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "documentTitle",
+          "expiresAt",
+          "active",
+          "useCount",
+          "createdAt",
+          "url"
+        ],
+        "type": "object"
+      },
+      "CreateShareLinkDto": {
+        "properties": {
+          "expiresInDays": {
+            "default": 7,
+            "description": "Days until the link stops working",
+            "enum": [
+              1,
+              7,
+              30
+            ],
+            "type": "number"
+          }
+        },
+        "required": [
+          "expiresInDays"
+        ],
+        "type": "object"
+      },
+      "DeleteAccountDto": {
+        "properties": {
+          "confirm": {
+            "description": "The word the user typed (SCR-p40)",
+            "example": "DELETE",
+            "type": "string"
+          },
+          "reauthToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reauthToken",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "DeletionReceiptDto": {
+        "properties": {
+          "reference": {
+            "description": "Reference shown on the completion screen and in the receipt email",
+            "example": "DV-7F3K-2026",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "type": "object"
+      },
       "DeviceDto": {
         "properties": {
           "appVersion": {
@@ -982,6 +1075,109 @@
         ],
         "type": "object"
       },
+      "ExportDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "downloadUrl": {
+            "description": "Present while ready: the ZIP, valid until expiresAt",
+            "nullable": true,
+            "type": "string"
+          },
+          "errorCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ExportProgressDto"
+          },
+          "sizeBytes": {
+            "nullable": true,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "ready",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "progress",
+          "downloadUrl",
+          "sizeBytes",
+          "expiresAt",
+          "errorCode",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ExportListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExportDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ExportProgressDto": {
+        "properties": {
+          "bytesDone": {
+            "type": "number"
+          },
+          "bytesTotal": {
+            "type": "number"
+          },
+          "filesDone": {
+            "type": "number"
+          },
+          "filesTotal": {
+            "type": "number"
+          },
+          "phase": {
+            "enum": [
+              "queued",
+              "collecting",
+              "packaging",
+              "finishing",
+              "done"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "filesDone",
+          "filesTotal",
+          "bytesDone",
+          "bytesTotal"
+        ],
+        "type": "object"
+      },
       "FeedbackDto": {
         "properties": {
           "citationIndex": {
@@ -1403,6 +1599,35 @@
         ],
         "type": "object"
       },
+      "ReauthTokenDto": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reauthToken": {
+            "description": "Proof of a fresh sign-in, for destructive actions. Single use.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reauthToken",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "ReauthVerifyDto": {
+        "properties": {
+          "code": {
+            "example": "123456",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "RefreshDto": {
         "properties": {
           "refreshToken": {
@@ -1670,6 +1895,60 @@
             "$ref": "#/components/schemas/NotificationSettingsDto"
           }
         },
+        "type": "object"
+      },
+      "ShareLinkDto": {
+        "properties": {
+          "active": {
+            "description": "Not expired and not revoked",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "documentTitle": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "useCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "documentTitle",
+          "expiresAt",
+          "active",
+          "useCount",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ShareLinkListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShareLinkDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "SuggestionActionDto": {
@@ -2012,6 +2291,65 @@
         ]
       }
     },
+    "/s/{token}": {
+      "get": {
+        "operationId": "PublicShareController_open",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/v1/account/delete": {
+      "post": {
+        "operationId": "PrivacyController_deleteAccount",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionReceiptDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
     "/v1/ask/suggestions": {
       "get": {
         "operationId": "ConversationsController_suggestions",
@@ -2119,6 +2457,61 @@
         ],
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/auth/reauth/start": {
+      "post": {
+        "operationId": "PrivacyController_reauthStart",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "A code was emailed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/v1/auth/reauth/verify": {
+      "post": {
+        "operationId": "PrivacyController_reauthVerify",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthVerifyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthTokenDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
         ]
       }
     },
@@ -2808,6 +3201,51 @@
         ]
       }
     },
+    "/v1/documents/{id}/share": {
+      "post": {
+        "operationId": "PrivacyController_share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareLinkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedShareLinkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
     "/v1/documents/{id}/suggestion": {
       "post": {
         "operationId": "DocumentsController_suggestion",
@@ -3034,6 +3472,161 @@
         ],
         "tags": [
           "sync"
+        ]
+      }
+    },
+    "/v1/exports": {
+      "get": {
+        "operationId": "PrivacyController_listExports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      },
+      "post": {
+        "operationId": "PrivacyController_startExport",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/v1/exports/{id}": {
+      "get": {
+        "operationId": "PrivacyController_getExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/v1/exports/{id}/cancel": {
+      "post": {
+        "operationId": "PrivacyController_cancelExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/v1/exports/{id}/resume": {
+      "post": {
+        "operationId": "PrivacyController_resumeExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
         ]
       }
     },
@@ -3355,6 +3948,60 @@
         ],
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/v1/share-links": {
+      "get": {
+        "operationId": "PrivacyController_links",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/v1/share-links/{id}": {
+      "delete": {
+        "operationId": "PrivacyController_revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "privacy"
         ]
       }
     },

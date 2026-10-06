@@ -14,6 +14,12 @@ import app.docvault.data.documents.SemanticResponseDto
 import app.docvault.data.documents.SyncResponseDto
 import app.docvault.data.documents.UploadStatusDto
 import app.docvault.data.remote.ApiJson
+import app.docvault.data.privacy.CreatedShareLinkDto
+import app.docvault.data.privacy.DeletionReceiptDto
+import app.docvault.data.privacy.ExportDto
+import app.docvault.data.privacy.ExportListDto
+import app.docvault.data.privacy.ReauthTokenDto
+import app.docvault.data.privacy.ShareLinkListDto
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -48,6 +54,21 @@ class ContractFixturesTest {
         val me = strict.decodeFromJsonElement(MeDto.serializer(), JsonObject(raw - "settings"))
         assertEquals(listOf("email"), me.signInMethods)
         assertEquals(null, me.displayName)
+    }
+
+    @Test fun privacyPayloadsDecode() {
+        val created = strict.decodeFromString<CreatedShareLinkDto>(read("share-link-created.json"))
+        assertTrue(created.url.contains("/s/"))
+        val links = strict.decodeFromString<ShareLinkListDto>(read("share-links.json")).items
+        assertEquals(listOf(true, false), links.map { it.active })
+        val ready = strict.decodeFromString<ExportDto>(read("export.json"))
+        assertEquals("ready", ready.status)
+        assertTrue(ready.downloadUrl != null && !ready.active)
+        val list = strict.decodeFromString<ExportListDto>(read("exports.json")).items
+        assertEquals(listOf("running", "failed"), list.map { it.status })
+        assertEquals("EXPORT_FAILED", list[1].errorCode)
+        strict.decodeFromString<ReauthTokenDto>(read("reauth-token.json"))
+        assertEquals("DV-7F3K-2026", strict.decodeFromString<DeletionReceiptDto>(read("deletion-receipt.json")).reference)
     }
 
     @Test fun errorEnvelopesExposeCodeAndDetails() {

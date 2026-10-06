@@ -63,6 +63,12 @@ object DvIcons {
         moveTo(4f, 7f); lineTo(20f, 7f); moveTo(9f, 7f); lineTo(9f, 4f); lineTo(15f, 4f); lineTo(15f, 7f)
         moveTo(6f, 7f); lineTo(7f, 20f); lineTo(17f, 20f); lineTo(18f, 7f)
     }
+    val Chevron = icon("Chevron", filled = false) { moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f) }
+    // Share: a box with an arrow leaving it (the system "share" glyph, platform-neutral).
+    val Share = icon("Share", filled = false) {
+        moveTo(12f, 15f); lineTo(12f, 3f); moveTo(7.5f, 7.5f); lineTo(12f, 3f); lineTo(16.5f, 7.5f)
+        moveTo(8f, 10f); lineTo(5f, 10f); lineTo(5f, 21f); lineTo(19f, 21f); lineTo(19f, 10f); lineTo(16f, 10f)
+    }
 }
 
 // Circle with "!" (alert) or "i" (info).

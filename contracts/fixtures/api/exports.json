@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "id": "01a1119d-2222-7a2b-9c1d-2e3f4a5b6c7d",
+      "status": "running",
+      "progress": {
+        "phase": "packaging",
+        "filesDone": 18,
+        "filesTotal": 48,
+        "bytesDone": 156237824,
+        "bytesTotal": 412337152
+      },
+      "downloadUrl": null,
+      "sizeBytes": null,
+      "expiresAt": null,
+      "errorCode": null,
+      "createdAt": "2026-10-06T09:30:00.000Z"
+    },
+    {
+      "id": "01a1119d-3333-7a2b-9c1d-2e3f4a5b6c7d",
+      "status": "failed",
+      "progress": {
+        "phase": "packaging",
+        "filesDone": 18,
+        "filesTotal": 48,
+        "bytesDone": 156237824,
+        "bytesTotal": 412337152
+      },
+      "downloadUrl": null,
+      "sizeBytes": null,
+      "expiresAt": null,
+      "errorCode": "EXPORT_FAILED",
+      "createdAt": "2026-10-06T09:30:00.000Z"
+    }
+  ]
+}
