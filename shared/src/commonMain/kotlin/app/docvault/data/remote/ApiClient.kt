@@ -7,6 +7,7 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
@@ -87,13 +88,18 @@ fun createHttpClient(baseUrl: String, engine: HttpClientEngine? = null, session:
     return if (engine != null) HttpClient(engine, config) else HttpClient(config)
 }
 
-/** For presigned S3 URLs: absolute URLs, no auth plugin, long timeouts for 5 MiB parts on slow networks. */
+/**
+ * For presigned S3 URLs: absolute URLs, no auth plugin. No cap on a whole request: a 5 MiB part on a
+ * slow mobile link takes minutes (≈110 s at 384 kbit/s), and a 120 s cap made such uploads restart the
+ * same part forever (found on a throttled emulator). A stalled connection is still caught by the 60 s
+ * inactivity timeout.
+ */
 fun createTransferClient(engine: HttpClientEngine? = null): HttpClient {
     val config: HttpClientConfig<*>.() -> Unit = {
         expectSuccess = false
         install(HttpTimeout) {
             connectTimeoutMillis = 15_000
-            requestTimeoutMillis = 120_000
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
             socketTimeoutMillis = 60_000
         }
     }
