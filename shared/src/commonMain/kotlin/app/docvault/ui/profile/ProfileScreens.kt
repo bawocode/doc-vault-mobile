@@ -48,7 +48,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -139,6 +138,27 @@ private fun SettingRow(
     }
 }
 
+/**
+ * A setting with an on/off switch. The whole row is one toggleable control (Role.Switch), so TalkBack
+ * reads the title, detail and state together and the row is the touch target; the Switch is visual only.
+ */
+@Composable
+private fun SwitchSettingRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val c = DocVaultTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DvSize.touchMin)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = DvSpace.s4, vertical = DvSpace.s3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = DocVaultTheme.type.body, color = if (enabled) c.textPrimary else c.textSecondary)
+            detail?.let { Text(it, style = DocVaultTheme.type.meta, color = c.textSecondary, modifier = Modifier.padding(top = 2.dp)) }
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = brandSwitchColors(), modifier = Modifier.padding(start = DvSpace.s3))
+    }
+}
+
 @Composable
 private fun brandSwitchColors() = DocVaultTheme.colors.let { c ->
     SwitchDefaults.colors(checkedTrackColor = c.brandPrimary, uncheckedThumbColor = c.textSecondary, uncheckedTrackColor = c.bgSubtle, uncheckedBorderColor = c.textSecondary)
@@ -221,18 +241,12 @@ fun ProfileContent(
         }
         Group {
             SettingRow("Privacy and your data", "How files are stored, export, delete", onClick = onPrivacy)
-            SettingRow(
+            SwitchSettingRow(
                 "Lock with $lockLabel",
                 if (lockAvailable) "Ask every time the app opens" else "Set up a screen lock on this phone first",
-                trailing = {
-                    Switch(
-                        checked = state.lockOn,
-                        enabled = lockAvailable || state.lockOn,
-                        onCheckedChange = onLock,
-                        colors = brandSwitchColors(),
-                        modifier = Modifier.semantics { stateDescription = if (state.lockOn) "On" else "Off" },
-                    )
-                },
+                checked = state.lockOn,
+                onChange = onLock,
+                enabled = lockAvailable || state.lockOn,
             )
             SettingRow("Notifications", "Documents ready · Export ready", onClick = onNotifications)
             SettingRow("Appearance", "Follows system (light / dark)")
@@ -638,15 +652,18 @@ fun NotificationsContent(
             }
         }
         Group {
-            SettingRow(
+            SwitchSettingRow(
                 "Documents ready",
                 "When files you added have been read · batched, one note per minute at most",
-                trailing = { Switch(checked = state.documentReady, onCheckedChange = onDocumentReady, colors = brandSwitchColors()) },
+                checked = state.documentReady,
+                onChange = onDocumentReady,
             )
-            SettingRow(
+            SwitchSettingRow(
                 "Show document titles",
                 if (state.showTitles) "“Lease Agreement” is ready" else "1 document is ready",
-                trailing = { Switch(checked = state.showTitles, onCheckedChange = onShowTitles, enabled = state.documentReady, colors = brandSwitchColors()) },
+                checked = state.showTitles,
+                onChange = onShowTitles,
+                enabled = state.documentReady,
             )
             SettingRow("Export ready", "Always sent: you asked for it")
         }

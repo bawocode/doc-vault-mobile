@@ -32,6 +32,9 @@ class CategoryTreeTest {
         assertTrue(card.reviewPending)
         assertEquals("Finance", card.suggestedCategory)
         assertTrue(card.spokenSummary().contains("Summary: Twelve-month tenancy."))
+        // The card is one TalkBack stop, so its sentence carries everything drawn on it (Stage 11 audit).
+        assertTrue(card.spokenSummary().contains("Tags: lease"), card.spokenSummary())
+        assertTrue(card.spokenSummary().endsWith("Suggested category: Finance."), card.spokenSummary())
     }
 
     @Test fun keyPointsThatRepeatTheSummaryAreHidden() {

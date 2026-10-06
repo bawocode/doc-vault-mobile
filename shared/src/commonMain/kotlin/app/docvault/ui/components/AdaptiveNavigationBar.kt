@@ -36,11 +36,16 @@ fun AdaptiveNavigationBar(items: List<NavItem>, selectedIndex: Int, onSelect: (I
                     )
                 },
                 label = {
-                    Text(
-                        item.label,
-                        style = DocVaultTheme.type.tab,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    )
+                    // One line at any font size: four labels share the width, so they stop growing at 1.5×.
+                    FontScaleCap(1.5f) {
+                        Text(
+                            item.label,
+                            style = DocVaultTheme.type.tab,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = c.brandPrimary,

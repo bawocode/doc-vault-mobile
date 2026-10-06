@@ -25,6 +25,10 @@ class TokenContrastTest {
         assertAA("$theme textOnBrand/brandPrimary (primary button)", c.textOnBrand, c.brandPrimary)
         assertAA("$theme brandPressed/brandTint (citation chip)", c.brandPressed, c.brandTint)
         assertAA("$theme textPrimary/highlightPassage", c.textPrimary, c.highlightPassage)
+        // Stage 11 audit: pairs found on screen that weren't covered.
+        assertAA("$theme PDF badge", c.textOnBrand, c.statusError)
+        assertAA("$theme DOCX badge", c.textOnBrand, c.statusInfo)
+        assertAA("$theme brandPrimary/brandTint (Review on the suggestion row)", c.brandPrimary, c.brandTint)
         for ((n, t) in listOf("success" to c.successTint, "warning" to c.warningTint, "error" to c.errorTint, "info" to c.infoTint)) {
             assertAA("$theme $n tint", t.content, t.background)
         }

@@ -38,11 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -156,23 +158,27 @@ private fun ConnectionRequired(onSearch: () -> Unit) {
 @Composable
 private fun ScopeControl(scope: AskScope, onAll: () -> Unit, onCategory: () -> Unit, onDocument: () -> Unit) {
     val c = DocVaultTheme.colors
-    Row(Modifier.fillMaxWidth().background(c.bgSubtle, RoundedCornerShape(DvRadius.md)).padding(3.dp)) {
-        listOf(
-            Triple("All documents", scope is AskScope.All, onAll),
-            Triple("Category", scope is AskScope.Category, onCategory),
-            Triple("One document", scope is AskScope.Document, onDocument),
-        ).forEach { (label, selected, onClick) ->
-            Box(
-                Modifier.weight(1f).heightIn(min = 40.dp)
-                    .background(if (selected) c.bgSurface else Color.Transparent, RoundedCornerShape(DvRadius.sm))
-                    .clickable(role = Role.Tab, onClick = onClick)
-                    .semantics { this.selected = selected },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = DocVaultTheme.type.label, color = if (selected) c.textPrimary else c.textSecondary, maxLines = 1)
-            }
+    val options = listOf(
+        Triple("All documents", scope is AskScope.All, onAll),
+        Triple("Category", scope is AskScope.Category, onCategory),
+        Triple("One document", scope is AskScope.Document, onDocument),
+    )
+    // Three across stops fitting above 1.5× text (labels clip or break mid-word): stack them instead.
+    val stacked = LocalDensity.current.fontScale > 1.5f
+    val segment = @Composable { mod: Modifier, label: String, selected: Boolean, onClick: () -> Unit ->
+        Box(
+            mod.heightIn(min = 40.dp)
+                .background(if (selected) c.bgSurface else Color.Transparent, RoundedCornerShape(DvRadius.sm))
+                .clickable(role = Role.Tab, onClick = onClick)
+                .semantics { this.selected = selected },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = DocVaultTheme.type.label, color = if (selected) c.textPrimary else c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = DvSpace.s1, vertical = DvSpace.s1))
         }
     }
+    val container = Modifier.fillMaxWidth().background(c.bgSubtle, RoundedCornerShape(DvRadius.md)).padding(3.dp)
+    if (stacked) Column(container) { options.forEach { (l, sel, on) -> segment(Modifier.fillMaxWidth(), l, sel, on) } }
+    else Row(container) { options.forEach { (l, sel, on) -> segment(Modifier.weight(1f), l, sel, on) } }
 }
 
 @Composable

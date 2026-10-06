@@ -90,7 +90,11 @@ fun CardModel.spokenSummary(): String = buildString {
             c.category?.let { append(", ").append(it) }
             append(", ready")
             if (c.scanned) append(", scanned")
-            c.summary?.let { append(". Summary: ").append(it) }
+            if (c.fileOnly) append(", kept as a file, not searchable")
+            c.summary?.let { append(". Summary: ").append(it.trimEnd('.')) }
+            if (c.keyPoints.isNotEmpty()) append(". Key points: ").append(c.keyPoints.joinToString("; ") { it.trimEnd('.') })
+            if (c.tags.isNotEmpty()) append(". Tags: ").append(c.tags.take(4).joinToString(", "))
+            if (c.reviewPending) append(". ").append(c.suggestedCategory?.let { "Suggested category: $it" } ?: "Suggested tags to review")
         }
     }
     append('.')

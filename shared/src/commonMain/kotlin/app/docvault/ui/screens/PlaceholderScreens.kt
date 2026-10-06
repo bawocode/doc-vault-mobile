@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -106,7 +107,9 @@ fun MobileDataRow() {
     Row(
         Modifier.fillMaxWidth().padding(bottom = DvSpace.s4)
             .background(c.bgSurface, RoundedCornerShape(DvRadius.md))
-            .heightIn(min = DvSize.touchMin).padding(horizontal = DvSpace.s3, vertical = DvSpace.s2),
+            .heightIn(min = DvSize.touchMin)
+            .toggleable(value = on, role = androidx.compose.ui.semantics.Role.Switch) { scope.launch { controller.settings.setUploadOnMobileData(it) } }
+            .padding(horizontal = DvSpace.s3, vertical = DvSpace.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -115,7 +118,7 @@ fun MobileDataRow() {
         }
         androidx.compose.material3.Switch(
             checked = on,
-            onCheckedChange = { scope.launch { controller.settings.setUploadOnMobileData(it) } },
+            onCheckedChange = null, // the row toggles (one TalkBack stop with its label)
             colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = c.brandPrimary, uncheckedThumbColor = c.textSecondary, uncheckedTrackColor = c.bgSubtle, uncheckedBorderColor = c.textSecondary),
         )
     }

@@ -3,6 +3,7 @@ package app.docvault.ui.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -175,15 +175,16 @@ private fun QueueCard(item: QueueItem, categories: List<CategoryDto>, onRename: 
 private fun MobileDataRow(on: Boolean, onChange: (Boolean) -> Unit) {
     val c = DocVaultTheme.colors
     Row(
-        Modifier.fillMaxWidth().background(c.bgSurface).padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s3)
-            .semantics { stateDescription = if (on) "On" else "Off" },
+        Modifier.fillMaxWidth().background(c.bgSurface)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange) // one control: label + state
+            .padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(QueueCopy.MOBILE_DATA, style = DocVaultTheme.type.body, color = c.textPrimary)
             Text(if (on) QueueCopy.MOBILE_DATA_ON else QueueCopy.MOBILE_DATA_OFF, style = DocVaultTheme.type.meta, color = c.textSecondary)
         }
-        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = c.brandPrimary, uncheckedThumbColor = c.textSecondary, uncheckedTrackColor = c.bgSubtle, uncheckedBorderColor = c.textSecondary))
+        Switch(checked = on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = c.brandPrimary, uncheckedThumbColor = c.textSecondary, uncheckedTrackColor = c.bgSubtle, uncheckedBorderColor = c.textSecondary))
     }
 }
 

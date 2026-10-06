@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.docvault.ui.components.ButtonVariant
 import app.docvault.ui.components.DvButton
 import app.docvault.ui.icons.DvIcons
+import app.docvault.ui.components.FontScaleCap
 import app.docvault.ui.theme.DocVaultTheme
 import app.docvault.ui.theme.DvRadius
 import app.docvault.ui.theme.DvSize
@@ -97,17 +98,19 @@ fun DocumentCard(
                     onClickLabel = if (selecting) "Select" else "Open",
                     onLongClickLabel = "More actions",
                 )
-                .padding(DvSpace.s4),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                // One TalkBack stop per card (Stage 11 audit): the whole sentence here; buttons inside
+                // (Review, Retry, Pause) stay separate stops.
+                .semantics {
                     contentDescription = card.spokenSummary()
                     if (selecting) {
                         this.selected = selected
                         stateDescription = if (selected) "Selected" else "Not selected"
                     }
-                },
-            ) {
+                }
+                .padding(DvSpace.s4),
+        ) {
+            // The visible header is drawn only; TalkBack hears card.spokenSummary() once, on the card.
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
                 DocumentThumbnail(card)
                 Column(Modifier.weight(1f).padding(start = DvSpace.s3)) {
                     Row(verticalAlignment = Alignment.Top) {
@@ -214,54 +217,56 @@ private fun StateArea(card: CardModel, actions: CardActions, enabled: Boolean) {
         }
         is CardModel.Failed -> FailureBox(card.failure, card.id, actions, enabled)
         is CardModel.Ready -> {
-            if (card.scanned) {
-                Text(
-                    LibraryCopy.SCANNED,
-                    style = DocVaultTheme.type.meta,
-                    color = c.warningTint.content,
-                    modifier = Modifier.padding(top = DvSpace.s2)
-                        .background(c.warningTint.background, RoundedCornerShape(DvRadius.sm))
-                        .padding(horizontal = DvSpace.s2, vertical = 2.dp),
-                )
-            }
-            if (card.fileOnly) {
-                Text(
-                    "Kept as a file — not searchable",
-                    style = DocVaultTheme.type.meta,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(top = DvSpace.s2),
-                )
-            }
-            card.summary?.let {
-                Text(
-                    it,
-                    style = DocVaultTheme.type.bodySmall,
-                    color = c.textBody,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = DvSpace.s2),
-                )
-            }
-            if (card.keyPoints.isNotEmpty()) {
-                Column(Modifier.padding(top = DvSpace.s2), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    card.keyPoints.forEach { point ->
-                        Row {
-                            Text("•", style = DocVaultTheme.type.bodySmall, color = c.textSecondary, modifier = Modifier.padding(end = DvSpace.s2))
-                            Text(point, style = DocVaultTheme.type.bodySmall, color = c.textBody, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.clearAndSetSemantics {}) { // all in card.spokenSummary()
+                if (card.scanned) {
+                    Text(
+                        LibraryCopy.SCANNED,
+                        style = DocVaultTheme.type.meta,
+                        color = c.warningTint.content,
+                        modifier = Modifier.padding(top = DvSpace.s2)
+                            .background(c.warningTint.background, RoundedCornerShape(DvRadius.sm))
+                            .padding(horizontal = DvSpace.s2, vertical = 2.dp),
+                    )
+                }
+                if (card.fileOnly) {
+                    Text(
+                        "Kept as a file — not searchable",
+                        style = DocVaultTheme.type.meta,
+                        color = c.textSecondary,
+                        modifier = Modifier.padding(top = DvSpace.s2),
+                    )
+                }
+                card.summary?.let {
+                    Text(
+                        it,
+                        style = DocVaultTheme.type.bodySmall,
+                        color = c.textBody,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = DvSpace.s2),
+                    )
+                }
+                if (card.keyPoints.isNotEmpty()) {
+                    Column(Modifier.padding(top = DvSpace.s2), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        card.keyPoints.forEach { point ->
+                            Row {
+                                Text("•", style = DocVaultTheme.type.bodySmall, color = c.textSecondary, modifier = Modifier.padding(end = DvSpace.s2))
+                                Text(point, style = DocVaultTheme.type.bodySmall, color = c.textBody, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
-            }
-            if (card.tags.isNotEmpty()) {
-                Row(Modifier.padding(top = DvSpace.s2), horizontalArrangement = Arrangement.spacedBy(DvSpace.s1)) {
-                    card.tags.take(4).forEach { tag ->
-                        Text(
-                            tag,
-                            style = DocVaultTheme.type.label,
-                            color = c.textBody,
-                            maxLines = 1,
-                            modifier = Modifier.background(c.bgSubtle, RoundedCornerShape(DvRadius.pill)).padding(horizontal = DvSpace.s2, vertical = 2.dp),
-                        )
+                if (card.tags.isNotEmpty()) {
+                    Row(Modifier.padding(top = DvSpace.s2), horizontalArrangement = Arrangement.spacedBy(DvSpace.s1)) {
+                        card.tags.take(4).forEach { tag ->
+                            Text(
+                                tag,
+                                style = DocVaultTheme.type.label,
+                                color = c.textBody,
+                                maxLines = 1,
+                                modifier = Modifier.background(c.bgSubtle, RoundedCornerShape(DvRadius.pill)).padding(horizontal = DvSpace.s2, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -269,14 +274,14 @@ private fun StateArea(card: CardModel, actions: CardActions, enabled: Boolean) {
                 Row(
                     Modifier.fillMaxWidth().padding(top = DvSpace.s3)
                         .background(c.brandTint, RoundedCornerShape(DvRadius.md))
-                        .padding(start = DvSpace.s3),
+                        .padding(start = DvSpace.s3, top = DvSpace.s1, bottom = DvSpace.s1),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         card.suggestedCategory?.let { "File this under $it?" } ?: "Review suggested tags",
                         style = DocVaultTheme.type.bodySmall,
                         color = c.brandPressed,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).clearAndSetSemantics {}, // said in the card summary
                     )
                     DvButton("Review", { actions.onReview(card) }, variant = ButtonVariant.Tertiary, height = DvSize.controlSmall, fullWidth = false)
                 }
@@ -397,14 +402,17 @@ fun DocumentThumbnail(card: CardModel) {
         image?.let {
             Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
-        Text(
-            LibraryCopy.fileLabel(card.fileType),
-            style = DocVaultTheme.type.label.copy(fontWeight = FontWeight.Bold),
-            color = c.textOnBrand,
-            modifier = Modifier.padding(3.dp)
-                .background(if (card.fileType == "docx") c.statusInfo else c.statusError, RoundedCornerShape(3.dp))
-                .padding(horizontal = 3.dp),
-        )
+        FontScaleCap(1.3f) { // fixed-size thumbnail; the meta line repeats the type at full size
+            Text(
+                LibraryCopy.fileLabel(card.fileType),
+                style = DocVaultTheme.type.label.copy(fontWeight = FontWeight.Bold),
+                color = c.textOnBrand,
+                maxLines = 1,
+                modifier = Modifier.padding(3.dp)
+                    .background(if (card.fileType == "docx") c.statusInfo else c.statusError, RoundedCornerShape(3.dp))
+                    .padding(horizontal = 3.dp),
+            )
+        }
     }
 }
 
