@@ -52,13 +52,17 @@ class LibraryViewModel(
     init {
         // "Back online. Uploads resumed · 2 of 2 sending." for a few seconds after reconnecting.
         viewModelScope.launch {
+            // Counted while offline, not at the moment of reconnecting: small files can finish uploading
+            // before the count would be taken.
             var wasOnline = controller.network.status.value.online
-            controller.network.status.collect { n ->
-                if (n.online && !wasOnline) {
-                    val ups = store.allUploads()
-                    val sending = ups.count { it.state == UploadState.Queued || it.state == UploadState.Uploading }
-                    if (sending > 0) {
-                        backOnline.value = sending to ups.size
+            var waitingOffline = 0 to 0
+            combine(controller.network.status, store.uploads()) { n, ups -> n to ups }.collect { (n, ups) ->
+                if (!n.online) {
+                    waitingOffline = ups.count { it.state == UploadState.Queued || it.state == UploadState.Uploading } to ups.size
+                } else if (!wasOnline && waitingOffline.first > 0) {
+                    backOnline.value = waitingOffline
+                    waitingOffline = 0 to 0
+                    launch {
                         delay(6_000)
                         backOnline.value = null
                     }
