@@ -98,6 +98,10 @@ fun importShared(context: Context, uris: List<Uri>): List<PickedFile> {
     val images = mutableListOf<Uri>()
     val files = mutableListOf<PickedFile>()
     for (uri in uris) {
+        if (!acceptsSharedUri(uri.scheme, uri.authority, context.packageName)) {
+            Logger.w { "share ignored: not a content URI from another app" }
+            continue
+        }
         val type = resolver.getType(uri) ?: ""
         val name = displayName(context, uri) ?: uri.lastPathSegment ?: "document"
         when {
@@ -114,6 +118,14 @@ fun importShared(context: Context, uris: List<Uri>): List<PickedFile> {
     if (images.isNotEmpty()) imagesToPdf(context, images, "Photos ${today()}.pdf")?.let { files += it }
     return files
 }
+
+/**
+ * Only content:// URIs that another app grants: a file:// URI (or our own FileProvider) in a share
+ * intent would make DocVault read its own private files on another app's behalf (confused deputy,
+ * MASVS-PLATFORM; found in the Stage 11 review).
+ */
+internal fun acceptsSharedUri(scheme: String?, authority: String?, ownPackage: String): Boolean =
+    scheme == "content" && authority != null && !authority.startsWith(ownPackage)
 
 @Composable
 actual fun rememberPhotoPicker(onPicked: (List<PickedFile>) -> Unit): (() -> Unit)? {
