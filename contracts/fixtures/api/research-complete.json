@@ -1,0 +1,142 @@
+{
+  "id": "01a1120c-0000-7a2b-9c1d-2e3f4a5b6c01",
+  "question": "What does my lease say about rent and the deposit?",
+  "scope": {
+    "type": "all",
+    "ids": []
+  },
+  "status": "complete",
+  "step": "verify",
+  "subQuestions": [
+    "How much is the rent and when is it due?",
+    "How much is the deposit and how is it protected?",
+    "When is the deposit returned?"
+  ],
+  "sectionsDone": 3,
+  "passagesFound": 11,
+  "documentsUsed": [
+    {
+      "id": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+      "title": "Lease Agreement — Flat 4B"
+    }
+  ],
+  "etaSeconds": 0,
+  "report": {
+    "overview": {
+      "heading": "Overview",
+      "status": "complete",
+      "segments": [
+        {
+          "type": "text",
+          "text": "Rent is £1,250 a month, due on the 1st."
+        },
+        {
+          "type": "cite",
+          "index": 1
+        }
+      ],
+      "citations": [
+        {
+          "index": 1,
+          "chunkId": "01a1120b-0000-7a2b-9c1d-2e3f4a5b6c01",
+          "documentId": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+          "documentTitle": "Lease Agreement — Flat 4B",
+          "page": 2,
+          "quote": "The rent is £1,250 per month, payable on the first day of each month.",
+          "headingPath": [
+            "Rent"
+          ],
+          "charRange": [
+            0,
+            48
+          ],
+          "deleted": false
+        }
+      ]
+    },
+    "sections": [
+      {
+        "heading": "How much is the rent and when is it due?",
+        "status": "complete",
+        "segments": [
+          {
+            "type": "text",
+            "text": "The rent is £1,250 per month, payable on the first day of each month."
+          },
+          {
+            "type": "cite",
+            "index": 1
+          }
+        ],
+        "citations": [
+          {
+            "index": 1,
+            "chunkId": "01a1120b-0000-7a2b-9c1d-2e3f4a5b6c01",
+            "documentId": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+            "documentTitle": "Lease Agreement — Flat 4B",
+            "page": 2,
+            "quote": "The rent is £1,250 per month, payable on the first day of each month.",
+            "headingPath": [
+              "Rent"
+            ],
+            "charRange": [
+              0,
+              48
+            ],
+            "deleted": false
+          }
+        ]
+      },
+      {
+        "heading": "How much is the deposit and how is it protected?",
+        "status": "complete",
+        "segments": [
+          {
+            "type": "text",
+            "text": "A £1,500 deposit is held in a protection scheme."
+          },
+          {
+            "type": "cite",
+            "index": 3
+          }
+        ],
+        "citations": [
+          {
+            "index": 3,
+            "chunkId": "01a1120b-0000-7a2b-9c1d-2e3f4a5b6c03",
+            "documentId": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+            "documentTitle": "Lease Agreement — Flat 4B",
+            "page": 3,
+            "quote": "A deposit of £1,500 is held in a protection scheme.",
+            "headingPath": [
+              "Rent"
+            ],
+            "charRange": [
+              0,
+              48
+            ],
+            "deleted": false
+          }
+        ]
+      },
+      {
+        "heading": "When is the deposit returned?",
+        "status": "not_found",
+        "segments": [],
+        "citations": []
+      }
+    ],
+    "sources": [
+      {
+        "documentId": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+        "title": "Lease Agreement — Flat 4B",
+        "passages": 2
+      }
+    ]
+  },
+  "errorCode": null,
+  "background": false,
+  "noteId": "01a1120d-0000-7a2b-9c1d-2e3f4a5b6c01",
+  "createdAt": "2026-10-06T10:00:00.000Z",
+  "completedAt": "2026-10-06T10:03:12.000Z"
+}

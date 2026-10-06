@@ -256,9 +256,10 @@ fun ConversationScreen(
     onOpen: (ViewerTarget) -> Unit,
     onAskAll: (String) -> Unit,
     onBack: () -> Unit,
+    onGoDeeper: ((messageId: String) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    ConversationContent(state, documents, categories, vm::ask, vm::retry, vm::keepPartial, vm::feedback, onOpen, onAskAll, onBack)
+    ConversationContent(state, documents, categories, vm::ask, vm::retry, vm::keepPartial, vm::feedback, onOpen, onAskAll, onBack, onGoDeeper)
 }
 
 @Composable
@@ -273,6 +274,7 @@ fun ConversationContent(
     onOpen: (ViewerTarget) -> Unit,
     onAskAll: (String) -> Unit,
     onBack: () -> Unit,
+    onGoDeeper: ((messageId: String) -> Unit)? = null,
 ) {
     val c = DocVaultTheme.colors
     // Saved with the back-stack entry: returning from a citation restores the scroll position.
@@ -317,6 +319,7 @@ fun ConversationContent(
                         onKeepPartial = onKeepPartial,
                         onSearchAll = if (state.scope.type != "all") ({ onAskAll(turn.question) }) else null,
                         onFeedback = { onFeedback(turn, it) },
+                        onGoDeeper = turn.answer.messageId?.takeIf { onGoDeeper != null && i == state.turns.lastIndex }?.let { id -> { onGoDeeper!!(id) } },
                     )
                 }
             }

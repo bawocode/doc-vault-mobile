@@ -257,6 +257,7 @@ class SavedAnswers(private val store: OfflineStore) {
 
 /** UI text for Ask (product-design pp. 28–31). */
 object AskCopy {
+    const val GO_DEEPER = "Go deeper: research this"
     const val TITLE = "Ask"
     fun intro(n: Int) = "Answers come only from your ${if (n == 1) "1 document" else "$n documents"}, with citations you can open and check. If they don't contain the answer, we'll say so."
     const val TRY_ASKING = "Try asking, based on recent uploads"

@@ -37,6 +37,16 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Report PDFs shared from cache/share (Stage 10). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <!-- FCM token rotation and notifications while the app is open (Stage 9). -->
         <service
             android:name="app.docvault.platform.DocVaultMessagingService"

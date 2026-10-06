@@ -80,6 +80,9 @@ import kotlinx.coroutines.launch
 @Serializable data object SharedLinksRoute
 @Serializable data object DeleteAllRoute
 @Serializable data object NotificationsRoute
+@Serializable data class ResearchRoute(val researchId: String)
+@Serializable data object NotesRoute
+@Serializable data class SimilarRoute(val documentId: String, val title: String)
 @Serializable data object SignInMethodsRoute
 /** A conversation; `question` is asked on arrival when the conversation is new. */
 @Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
@@ -180,6 +183,7 @@ private fun Shell() {
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let {
             it.hasRoute(SearchRoute::class) || it.hasRoute(ViewerRoute::class) || it.hasRoute(ConversationRoute::class) ||
+                it.hasRoute(ResearchRoute::class) || it.hasRoute(SimilarRoute::class) ||
                 it.hasRoute(OfflineQueueRoute::class) || it.hasRoute(DeleteAllRoute::class)
         } == true
         Scaffold(
@@ -205,7 +209,7 @@ private fun Shell() {
             }
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
                 composable<LibraryRoute> {
-                    LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) })
+                    LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) })
                 }
                 composable<OfflineQueueRoute> {
                     OfflineQueueScreen(koinViewModel(), onBack = { nav.popBackStack() })
@@ -216,7 +220,10 @@ private fun Shell() {
                 }
                 composable<ViewerRoute> { e ->
                     val target = e.toRoute<ViewerRoute>().target()
-                    ViewerScreen(koinViewModel<ViewerViewModel>(parameters = { parametersOf(target) }), onBack = { nav.popBackStack() })
+                    ViewerScreen(
+                        koinViewModel<ViewerViewModel>(parameters = { parametersOf(target) }), onBack = { nav.popBackStack() },
+                        onSimilar = { id, title -> nav.navigate(SimilarRoute(id, title)) },
+                    )
                 }
                 composable<CategoriesRoute> {
                     CategoriesScreen(koinViewModel(), onOpen = { nav.navigate(CategoryRoute(it.id)) }, onEdit = { nav.navigate(ManageCategoriesRoute) })
@@ -234,6 +241,7 @@ private fun Shell() {
                     val documents by remember { library.feed() }.collectAsStateWithLifecycle(emptyList())
                     val categories by remember { library.categories() }.collectAsStateWithLifecycle(emptyList())
                     val askApi = koinInject<AskApi>()
+                    val koinStart = koinInject<app.docvault.ui.research.StartResearch>()
                     val scope = rememberCoroutineScope()
                     ConversationScreen(
                         koinViewModel<ConversationViewModel>(parameters = { parametersOf(route.conversationId, route.question) }),
@@ -248,6 +256,42 @@ private fun Shell() {
                             }
                         },
                         onBack = { nav.popBackStack() },
+                        // RES-1 "Go deeper": a report from the same question and scope.
+                        onGoDeeper = { messageId ->
+                            scope.launch {
+                                koinStart.goDeeper(messageId).onSuccess { nav.navigate(ResearchRoute(it)) }
+                            }
+                        },
+                    )
+                }
+                composable<ResearchRoute> { e ->
+                    val id = e.toRoute<ResearchRoute>().researchId
+                    val askApi2 = koinInject<AskApi>()
+                    val scope2 = rememberCoroutineScope()
+                    app.docvault.ui.research.ResearchScreen(
+                        koinViewModel<app.docvault.ui.research.ResearchViewModel>(parameters = { parametersOf(id) }),
+                        onBack = { nav.popBackStack() },
+                        onOpen = { nav.navigate(it.route()) },
+                        // "Quick answer instead": a normal Ask conversation with the same question.
+                        onQuickAnswer = { q ->
+                            scope2.launch {
+                                runCatching { askApi2.createConversation(ScopeDto.All) }.onSuccess { conv -> nav.navigate(ConversationRoute(conv.id, q)) }
+                            }
+                        },
+                    )
+                }
+                composable<NotesRoute> {
+                    app.docvault.ui.research.NotesScreen(koinViewModel(), onBack = { nav.popBackStack() }, onOpen = { nav.navigate(ResearchRoute(it)) })
+                }
+                composable<SimilarRoute> { e ->
+                    val route = e.toRoute<SimilarRoute>()
+                    val library = koinInject<LibraryStore>()
+                    val docs by remember { library.feed() }.collectAsStateWithLifecycle(emptyList())
+                    val cats by remember { library.categories() }.collectAsStateWithLifecycle(emptyList())
+                    val cards = remember(docs, cats) { app.docvault.ui.library.buildCards(docs, emptyList(), emptyMap(), emptyMap(), cats).associateBy { it.id } }
+                    app.docvault.ui.research.SimilarScreen(
+                        koinViewModel<app.docvault.ui.research.SimilarViewModel>(parameters = { parametersOf(route.documentId) }),
+                        route.title, cards, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it.route()) },
                     )
                 }
                 composable<ProfileRoute> {

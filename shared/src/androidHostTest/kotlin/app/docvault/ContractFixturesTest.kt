@@ -55,6 +55,20 @@ class ContractFixturesTest {
         assertEquals(null, me.displayName)
     }
 
+    @Test fun researchPayloadsDecode() {
+        val done = strict.decodeFromString<app.docvault.data.research.ResearchDto>(read("research-complete.json"))
+        assertEquals(3, done.report!!.sections.size)
+        assertEquals("not_found", done.report!!.sections[2].status)
+        assertEquals(2, done.report!!.sources.single().passages)
+        val running = strict.decodeFromString<app.docvault.data.research.ResearchDto>(read("research-running.json"))
+        assertTrue(running.active && running.report == null && running.background)
+        assertEquals(2, strict.decodeFromString<app.docvault.data.research.ResearchListDto>(read("research-list.json")).items.size)
+        strict.decodeFromString<app.docvault.data.research.NoteDto>(read("note.json"))
+        assertEquals(1, strict.decodeFromString<app.docvault.data.research.NoteListDto>(read("notes.json")).items.size)
+        val similar = strict.decodeFromString<app.docvault.data.research.SimilarListDto>(read("similar.json"))
+        assertEquals("ok", similar.status)
+    }
+
     @Test fun stage9AuthPayloadsDecode() {
         assertEquals(listOf("email", "passkey", "google"), strict.decodeFromString<app.docvault.data.auth.AuthProvidersDto>(read("auth-providers.json")).methods)
         val keys = strict.decodeFromString<app.docvault.data.auth.PasskeyListDto>(read("passkeys.json")).items

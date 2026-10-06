@@ -53,6 +53,7 @@ fun SummarySheet(
     onAddTag: (String) -> Unit,
     onRemoveTag: (String) -> Unit,
     onDismiss: () -> Unit,
+    onSimilar: (() -> Unit)? = null,
 ) {
     val c = DocVaultTheme.colors
     var editing by remember { mutableStateOf(false) }
@@ -127,6 +128,10 @@ fun SummarySheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DvTextField(label = "Add tag", value = newTag, onValueChange = { newTag = it.take(40) }, modifier = Modifier.weight(1f))
                 DvButton("Add", { onAddTag(newTag.trim()); newTag = "" }, enabled = newTag.isNotBlank(), variant = ButtonVariant.Tertiary, fullWidth = false, modifier = Modifier.padding(start = 8.dp))
+            }
+            // SRCH-12 (OQ-20): a secondary action, as designed.
+            if (onSimilar != null && !editing) {
+                DvButton("Similar documents", onSimilar, variant = ButtonVariant.Secondary, modifier = Modifier.padding(top = 16.dp))
             }
         }
     }

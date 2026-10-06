@@ -1504,6 +1504,60 @@
         ],
         "type": "object"
       },
+      "NoteDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "researchId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "snippet": {
+            "description": "Opening of the report, or the matching passage in a search",
+            "nullable": true,
+            "type": "string"
+          },
+          "sources": {
+            "description": "Source documents (the note is tagged with them, RES-5)",
+            "items": {
+              "$ref": "#/components/schemas/CheckedDocumentDto"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "researchId",
+          "title",
+          "snippet",
+          "sources",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "NoteListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoteDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "NotificationSettingsDto": {
         "properties": {
           "documentReady": {
@@ -1781,6 +1835,211 @@
         ],
         "type": "object"
       },
+      "ResearchDto": {
+        "properties": {
+          "background": {
+            "description": "\"Continue in background\" was chosen",
+            "type": "boolean"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documentsUsed": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedDocumentDto"
+            },
+            "type": "array"
+          },
+          "errorCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "etaSeconds": {
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "noteId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "passagesFound": {
+            "type": "number"
+          },
+          "question": {
+            "type": "string"
+          },
+          "report": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResearchReportDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeDto"
+          },
+          "sectionsDone": {
+            "description": "Sections written so far",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "decomposing",
+              "retrieving",
+              "writing",
+              "verifying",
+              "complete",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "description": "Running now, or where it failed",
+            "enum": [
+              "decompose",
+              "retrieve",
+              "write",
+              "verify"
+            ],
+            "type": "string"
+          },
+          "subQuestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "scope",
+          "status",
+          "step",
+          "subQuestions",
+          "sectionsDone",
+          "passagesFound",
+          "documentsUsed",
+          "etaSeconds",
+          "report",
+          "errorCode",
+          "background",
+          "noteId",
+          "createdAt",
+          "completedAt"
+        ],
+        "type": "object"
+      },
+      "ResearchListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ResearchPartDto": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationDto"
+            },
+            "type": "array"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentDto"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "complete",
+              "not_found"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "status",
+          "segments",
+          "citations"
+        ],
+        "type": "object"
+      },
+      "ResearchReportDto": {
+        "properties": {
+          "overview": {
+            "$ref": "#/components/schemas/ResearchPartDto"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchPartDto"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSourceDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "overview",
+          "sections",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "ResearchSourceDto": {
+        "properties": {
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "passages": {
+            "description": "Passages from this document cited in the report",
+            "type": "number"
+          },
+          "title": {
+            "description": "null once the document is deleted",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "title",
+          "passages"
+        ],
+        "type": "object"
+      },
       "RetrievedDto": {
         "properties": {
           "chunkId": {
@@ -1805,6 +2064,16 @@
           "documentId",
           "cited"
         ],
+        "type": "object"
+      },
+      "SaveNoteDto": {
+        "properties": {
+          "title": {
+            "description": "Default: the question",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ScopeDto": {
@@ -2090,6 +2359,74 @@
         "required": [
           "items"
         ],
+        "type": "object"
+      },
+      "SimilarDocumentDto": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "similarity": {
+            "description": "Cosine similarity, 0–1 (higher is closer)",
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "similarity"
+        ],
+        "type": "object"
+      },
+      "SimilarListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarDocumentDto"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "not_indexed: this document has no vector yet",
+            "enum": [
+              "ok",
+              "not_indexed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StartResearchDto": {
+        "properties": {
+          "messageId": {
+            "description": "\"Go deeper\" on an answer: the assistant message. Question and scope come from its conversation.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "question": {
+            "description": "Required unless messageId is given",
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScopeDto"
+              }
+            ],
+            "description": "Default: all documents"
+          }
+        },
         "type": "object"
       },
       "SuggestionActionDto": {
@@ -3700,6 +4037,41 @@
         ]
       }
     },
+    "/v1/documents/{id}/similar": {
+      "get": {
+        "operationId": "ResearchController_similar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
     "/v1/documents/{id}/suggestion": {
       "post": {
         "operationId": "DocumentsController_suggestion",
@@ -4179,6 +4551,343 @@
         ],
         "tags": [
           "ask"
+        ]
+      }
+    },
+    "/v1/research": {
+      "get": {
+        "operationId": "ResearchController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      },
+      "post": {
+        "operationId": "ResearchController_start",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartResearchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research-notes": {
+      "get": {
+        "operationId": "ResearchController_notes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research-notes/{id}": {
+      "delete": {
+        "operationId": "ResearchController_deleteNote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research/{id}": {
+      "get": {
+        "operationId": "ResearchController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research/{id}/background": {
+      "post": {
+        "operationId": "ResearchController_background",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research/{id}/cancel": {
+      "post": {
+        "operationId": "ResearchController_cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research/{id}/note": {
+      "post": {
+        "operationId": "ResearchController_saveNote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveNoteDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research/{id}/pdf": {
+      "get": {
+        "operationId": "ResearchController_pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/v1/research/{id}/retry": {
+      "post": {
+        "operationId": "ResearchController_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "research"
         ]
       }
     },

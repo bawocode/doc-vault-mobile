@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
  * target page with the passage highlighted and scrolled into view; find in document; page slider.
  */
 @Composable
-fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit) {
+fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentId: String, title: String) -> Unit)? = null) {
     val state by vm.state.collectAsStateWithLifecycle()
     val find by vm.find.collectAsStateWithLifecycle()
     val liveDoc by vm.doc.collectAsStateWithLifecycle()
@@ -120,7 +120,11 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit) {
     }
     val d = liveDoc
     if (summaryOpen && d != null) {
-        SummarySheet(d, onOpenPage = { jumpTo = it; summaryOpen = false }, onSave = vm::edit, onAddTag = vm::addTag, onRemoveTag = vm::removeTag, onDismiss = { summaryOpen = false })
+        SummarySheet(
+            d, onOpenPage = { jumpTo = it; summaryOpen = false }, onSave = vm::edit, onAddTag = vm::addTag, onRemoveTag = vm::removeTag,
+            onDismiss = { summaryOpen = false },
+            onSimilar = onSimilar?.let { open -> { summaryOpen = false; open(d.id, d.title) } },
+        )
     }
     if (categoriseOpen && d != null && d.suggestion?.state == "pending") {
         CategoriseSheet(

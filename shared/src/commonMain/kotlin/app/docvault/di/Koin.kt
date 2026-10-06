@@ -55,6 +55,11 @@ import app.docvault.ui.ask.ConversationViewModel
 import app.docvault.ui.ask.SavedAnswers
 import org.koin.dsl.module
 import app.docvault.data.notify.DeviceSync
+import app.docvault.data.research.ResearchApi
+import app.docvault.ui.research.NotesViewModel
+import app.docvault.ui.research.ResearchViewModel
+import app.docvault.ui.research.SimilarViewModel
+import app.docvault.ui.research.StartResearch
 import app.docvault.ui.auth.OnboardingViewModel
 import app.docvault.ui.auth.SignInMethodsViewModel
 import app.docvault.ui.profile.NotificationsViewModel
@@ -99,6 +104,8 @@ fun appModule(config: AppConfig) = module {
     single { DocumentsApi(get(), get(named("transfer"))) }
     single { AskApi(get()) }
     single { PrivacyApi(get()) }
+    single { ResearchApi(get()) }
+    single { StartResearch(get()) }
     single { DeviceSync(get(), get(), get(), get(), if (currentPlatform == PlatformKind.Ios) "ios" else "android", config.appVersion) }
     single { AppLock(get(), get(named("app")), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SyncEngine(get(), get(), afterPage = { page -> get<Outbox>().reapply(page.documents) }) }
@@ -135,6 +142,9 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::SharedLinksViewModel)
     viewModelOf(::DeleteAllViewModel)
     viewModelOf(::NotificationsViewModel)
+    viewModel { (id: String) -> ResearchViewModel(id, get()) }
+    viewModel { (id: String) -> SimilarViewModel(id, get()) }
+    viewModelOf(::NotesViewModel)
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::SignInMethodsViewModel)
 }

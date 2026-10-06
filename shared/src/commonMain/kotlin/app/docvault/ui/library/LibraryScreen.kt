@@ -65,7 +65,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Library (SCR-p17/p20): the live feed of cards, the Add flow, Select mode and delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}, onQueue: () -> Unit = {}) {
+fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}, onQueue: () -> Unit = {}, onNotes: () -> Unit = {}) {
     val vm = koinViewModel<LibraryViewModel>()
     val picker = koinViewModel<AddPickerViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -140,6 +140,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                     onMove = { moveSelected = state.selected },
                 )
                 if (!state.selecting && state.cards.isNotEmpty()) SearchBar(onSearch)
+                if (!state.selecting) app.docvault.ui.research.NotesEntry(onNotes)
                 // Offline is a calm mode, not an error (DS-3 / OFF-4).
                 if (state.offline) {
                     DvBanner("You're offline.", LibraryCopy.offlineBanner(state.waitingUploads), BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))

@@ -126,6 +126,7 @@ fun AnswerBlock(
     onKeepPartial: () -> Unit,
     onSearchAll: (() -> Unit)?,
     onFeedback: (String) -> Unit,
+    onGoDeeper: (() -> Unit)? = null,
 ) {
     val c = DocVaultTheme.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DvSpace.s2)) {
@@ -151,6 +152,8 @@ fun AnswerBlock(
                 FeedbackButton(DvIcons.ThumbUp, "Helpful", feedback == "up") { onFeedback("up") }
                 FeedbackButton(DvIcons.ThumbDown, "Not helpful", feedback == "down") { onFeedback("down") }
             }
+            // RES-1: a report that breaks the question into parts, from the same documents.
+            if (onGoDeeper != null) DvButton(AskCopy.GO_DEEPER, onGoDeeper, variant = ButtonVariant.Secondary)
         }
         if (isLast && answer.status == AnswerStatus.Partial && connectionLost) {
             Notice(AskCopy.CONNECTION_LOST)

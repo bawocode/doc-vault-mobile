@@ -29,5 +29,11 @@
   "reauth-token.json": "ReauthTokenDto",
   "deletion-receipt.json": "DeletionReceiptDto",
   "auth-providers.json": "AuthProvidersDto",
-  "passkeys.json": "PasskeyListDto"
+  "passkeys.json": "PasskeyListDto",
+  "research-complete.json": "ResearchDto",
+  "research-running.json": "ResearchDto",
+  "research-list.json": "ResearchListDto",
+  "note.json": "NoteDto",
+  "notes.json": "NoteListDto",
+  "similar.json": "SimilarListDto"
 }

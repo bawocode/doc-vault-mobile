@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "id": "01a1120c-0000-7a2b-9c1d-2e3f4a5b6c02",
+      "question": "What does my lease say about rent and the deposit?",
+      "scope": {
+        "type": "all",
+        "ids": []
+      },
+      "status": "writing",
+      "step": "write",
+      "subQuestions": [
+        "How much is the rent and when is it due?",
+        "How much is the deposit and how is it protected?",
+        "When is the deposit returned?"
+      ],
+      "sectionsDone": 1,
+      "passagesFound": 11,
+      "documentsUsed": [
+        {
+          "id": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+          "title": "Lease Agreement — Flat 4B"
+        }
+      ],
+      "etaSeconds": 95,
+      "report": null,
+      "errorCode": null,
+      "background": true,
+      "noteId": null,
+      "createdAt": "2026-10-06T10:00:00.000Z",
+      "completedAt": null
+    },
+    {
+      "id": "01a1120c-0000-7a2b-9c1d-2e3f4a5b6c03",
+      "question": "What does my lease say about rent and the deposit?",
+      "scope": {
+        "type": "all",
+        "ids": []
+      },
+      "status": "failed",
+      "step": "write",
+      "subQuestions": [
+        "How much is the rent and when is it due?",
+        "How much is the deposit and how is it protected?",
+        "When is the deposit returned?"
+      ],
+      "sectionsDone": 1,
+      "passagesFound": 11,
+      "documentsUsed": [
+        {
+          "id": "01a1120a-0000-7a2b-9c1d-2e3f4a5b6c01",
+          "title": "Lease Agreement — Flat 4B"
+        }
+      ],
+      "etaSeconds": null,
+      "report": null,
+      "errorCode": "AI_PROVIDER_UNAVAILABLE",
+      "background": false,
+      "noteId": null,
+      "createdAt": "2026-10-06T10:00:00.000Z",
+      "completedAt": null
+    }
+  ]
+}
