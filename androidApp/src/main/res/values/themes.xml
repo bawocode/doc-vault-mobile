@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Launch (splash) theme: the canvas colour with the app icon centred, the same on Android 12+ and
+      earlier (androidx.core.splashscreen). It hands over to Theme.DocVault once the first frame is drawn,
+      so the splash's background matches the first screen's.
+    -->
+    <style name="Theme.DocVault.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/bg_canvas</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/brand_primary</item>
+        <item name="postSplashScreenTheme">@style/Theme.DocVault</item>
+    </style>
+
+    <style name="Theme.DocVault" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_canvas</item>
+    </style>
+</resources>

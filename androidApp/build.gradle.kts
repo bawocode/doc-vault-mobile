@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    implementation(libs.androidx.core.splashscreen)
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)

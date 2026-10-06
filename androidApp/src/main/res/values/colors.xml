@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors shared/…/ui/theme/Tokens.kt (LightColors). -->
+    <color name="brand_primary">#3157D5</color>
+    <color name="bg_canvas">#F7F8FA</color>
+</resources>

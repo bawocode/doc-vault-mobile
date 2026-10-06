@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ themed icon: the same lock-up as a single-colour silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Centred: the badge would otherwise touch the circular splash/launcher mask. -->
+    <group android:translateX="-4">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,28 L60,28 L72,40 L72,48 A14,14 0 0 0 56,62 A14,14 0 0 0 58.5,70 L58.5,80 L38,80 Q34,80 34,76 L34,32 Q34,28 38,28 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,62 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+    </group>
+</vector>
