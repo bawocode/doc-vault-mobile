@@ -39,7 +39,10 @@ android {
     buildTypes {
         getByName("debug") {
             // Emulator alias for the host machine's localhost (local API, apps/api on :3000).
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:3000\"")
+            // Emulator → host by default. For a phone, point at a public URL (e.g. a Cloudflare tunnel):
+            //   ./gradlew :androidApp:assembleDebug -Pdocvault.apiBaseUrl=https://….trycloudflare.com
+            val apiBaseUrl = (project.findProperty("docvault.apiBaseUrl") as String?) ?: "http://10.0.2.2:3000"
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         }
         getByName("release") {
             isMinifyEnabled = false
