@@ -34,7 +34,11 @@ class OutboxTest {
         api.routes["PATCH /v1/documents/d1"] = { req ->
             if (!online) throw kotlinx.io.IOException("offline")
             val title = Regex("\"title\":\"([^\"]*)\"").find(api.bodyOf(req))?.groupValues?.get(1)
-            server = server.copy(title = title ?: server.title)
+            val fav = Regex("\"favourite\":(true|false)").find(api.bodyOf(req))?.groupValues?.get(1)
+            server = server.copy(
+                title = title ?: server.title,
+                favouritedAt = when (fav) { "true" -> server.favouritedAt ?: "2026-10-07T10:00:00Z"; "false" -> null; else -> server.favouritedAt },
+            )
             respond(json(server), HttpStatusCode.OK, FakeApi.JSON)
         }
         api.routes["PUT /v1/documents/d1/categories"] = { req ->
@@ -59,6 +63,19 @@ class OutboxTest {
         assertTrue(store.outbox().isEmpty())
         assertTrue(api.bodyOf(answered("/v1/documents/d1").last()).contains("Lease — Flat 4B"))
         assertEquals("Lease — Flat 4B", library.document("d1")!!.title)
+    }
+
+    @Test fun anOfflineFavouriteShowsAtOnceAndIsSentOnReconnect() = runTest {
+        library.upsert(doc("d1"))
+        outbox.edit("d1", favourite = true)
+        assertTrue(library.document("d1")!!.favouritedAt != null, "in Favourites at once, offline")
+        outbox.edit("d1", favourite = false)
+        outbox.edit("d1", favourite = true)
+        assertEquals(1, store.outbox().size, "only the final choice is kept")
+        online = true
+        assertTrue(outbox.flush())
+        assertTrue(api.bodyOf(answered("/v1/documents/d1").last()).contains("\"favourite\":true"))
+        assertEquals("2026-10-07T10:00:00Z", library.document("d1")!!.favouritedAt, "the server's time replaces the local one")
     }
 
     @Test fun lastWriterWinsPerField_onlyTheFinalValuesAreSent() = runTest {

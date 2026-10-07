@@ -1,5 +1,6 @@
 package app.docvault.di
 
+import app.docvault.ui.favourites.FavouritesViewModel
 import app.docvault.data.auth.AuthApi
 import app.docvault.data.auth.AuthRepository
 import app.docvault.data.auth.SessionStore
@@ -76,6 +77,7 @@ import app.docvault.ui.profile.SharedLinksViewModel
 /** googleServerClientId: Google sign-in's web client id; null = Google sign-in hidden (Stage 9). */
 data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String, val googleServerClientId: String? = null)
 
+@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 fun appModule(config: AppConfig) = module {
     single { config }
     single { createDatabase(get()) }
@@ -104,6 +106,15 @@ fun appModule(config: AppConfig) = module {
     single { DocumentsApi(get(), get(named("transfer"))) }
     single { AskApi(get()) }
     single { PrivacyApi(get()) }
+    single { app.docvault.data.highlights.HighlightsApi(get()) }
+    single<app.docvault.data.highlights.HighlightStore> { app.docvault.data.highlights.SqlHighlightStore(get()) }
+    single {
+        app.docvault.data.highlights.HighlightRepository(
+            get(), get(),
+            now = { Clock.System.now().toEpochMilliseconds() },
+            newId = { kotlin.uuid.Uuid.random().toString() },
+        )
+    }
     single { ResearchApi(get()) }
     single { StartResearch(get()) }
     single { DeviceSync(get(), get(), get(), get(), if (currentPlatform == PlatformKind.Ios) "ios" else "android", config.appVersion) }
@@ -119,7 +130,7 @@ fun appModule(config: AppConfig) = module {
     single {
         LibraryController(
             get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            outbox = get(), offline = get(), network = get(), settings = get(), background = get(),
+            outbox = get(), offline = get(), network = get(), settings = get(), background = get(), highlights = get(),
         )
     }
     single { HealthApi(get()) }
@@ -134,8 +145,9 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::OfflineQueueViewModel)
     viewModelOf(::AddPickerViewModel)
     viewModelOf(::SearchViewModel)
-    viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get()) }
+    viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get(), get()) }
     viewModelOf(::CategoriesViewModel)
+    viewModelOf(::FavouritesViewModel)
     viewModelOf(::ProfileViewModel)
     viewModelOf(::PrivacyViewModel)
     viewModelOf(::ExportViewModel)

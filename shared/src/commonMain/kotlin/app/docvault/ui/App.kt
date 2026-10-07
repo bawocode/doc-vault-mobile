@@ -84,6 +84,7 @@ import kotlinx.coroutines.launch
 @Serializable data object NotesRoute
 @Serializable data class SimilarRoute(val documentId: String, val title: String)
 @Serializable data object SignInMethodsRoute
+@Serializable data object FavouritesRoute
 /** A conversation; `question` is asked on arrival when the conversation is new. */
 @Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
@@ -107,6 +108,7 @@ fun ViewerTarget.route() = ViewerRoute(
 
 private val tabs = listOf(
     NavItem("Library", DvIcons.Library, DvIcons.LibraryFilled) to LibraryRoute,
+    NavItem("Favourites", DvIcons.Star, DvIcons.StarFilled) to FavouritesRoute,
     NavItem("Categories", DvIcons.Categories, DvIcons.CategoriesFilled) to CategoriesRoute,
     NavItem("Ask", DvIcons.Ask, DvIcons.AskFilled) to AskRoute,
     NavItem("Profile", DvIcons.Profile, DvIcons.ProfileFilled) to ProfileRoute,
@@ -176,9 +178,9 @@ private fun Shell() {
         val entry by nav.currentBackStackEntryAsState()
         val dest = entry?.destination
         // A category's page and the manage screen belong to the Categories tab.
-        val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 1
-        else if (dest?.hasRoute(ConversationRoute::class) == true) 2
-        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class, NotificationsRoute::class, SignInMethodsRoute::class).any { d.hasRoute(it) } } == true) 3
+        val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 2
+        else if (dest?.hasRoute(ConversationRoute::class) == true) 3
+        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class, NotificationsRoute::class, SignInMethodsRoute::class).any { d.hasRoute(it) } } == true) 4
         else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let {
@@ -210,6 +212,9 @@ private fun Shell() {
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
                 composable<LibraryRoute> {
                     LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) })
+                }
+                composable<FavouritesRoute> {
+                    app.docvault.ui.favourites.FavouritesScreen(koinViewModel(), onOpen = { nav.navigate(it.route()) })
                 }
                 composable<OfflineQueueRoute> {
                     OfflineQueueScreen(koinViewModel(), onBack = { nav.popBackStack() })

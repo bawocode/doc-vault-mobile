@@ -35,5 +35,7 @@
   "research-list.json": "ResearchListDto",
   "note.json": "NoteDto",
   "notes.json": "NoteListDto",
-  "similar.json": "SimilarListDto"
+  "similar.json": "SimilarListDto",
+  "highlights.json": "HighlightListDto",
+  "highlight.json": "HighlightDto"
 }

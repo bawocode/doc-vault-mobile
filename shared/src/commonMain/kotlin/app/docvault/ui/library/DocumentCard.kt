@@ -74,6 +74,8 @@ data class CardActions(
     val onKeepFile: (String) -> Unit = {},
     val onReview: (CardModel) -> Unit = {},
     val onMove: (CardModel) -> Unit = {},
+    /** Add to / remove from Favourites (card menu). */
+    val onFavourite: ((CardModel, Boolean) -> Unit)? = null,
     /** Dropped on a category tile while dragging (CAT-4). */
     val onDropOnCategory: (CardModel, String) -> Unit = { _, _ -> },
     /** "Share link…" (PRIV-5); null hides it (screens without the share dialog). */
@@ -153,6 +155,9 @@ fun DocumentCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        if ((card as? CardModel.Ready)?.favourite == true) {
+                            Icon(DvIcons.StarFilled, contentDescription = null, tint = c.statusWarning, modifier = Modifier.padding(end = DvSpace.s1).size(18.dp))
+                        }
                         (card as? CardModel.Ready)?.category?.let { CategoryBadge(it) }
                         if (selecting) SelectionMark(selected)
                     }
@@ -169,6 +174,14 @@ fun DocumentCard(
             StateArea(card, actions, enabled = !selecting)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val fav = (card as? CardModel.Ready)?.favourite
+            if (fav != null && actions.onFavourite != null) {
+                DropdownMenuItem(
+                    text = { Text(if (fav) "Remove from favourites" else "Add to favourites") },
+                    leadingIcon = { Icon(if (fav) DvIcons.StarFilled else DvIcons.Star, contentDescription = null) },
+                    onClick = { menu = false; actions.onFavourite.invoke(card, !fav) },
+                )
+            }
             if (card is CardModel.Ready || card is CardModel.Processing || card is CardModel.Failed) {
                 DropdownMenuItem(
                     text = { Text("Move to category…") },

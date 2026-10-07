@@ -40,6 +40,8 @@ data class DocumentDto(
     val updatedAt: String,
     val readyAt: String? = null,
     val lastOpenedAt: String? = null,
+    /** Set when marked as a favourite (Favourites tab); null = not a favourite. */
+    val favouritedAt: String? = null,
 )
 
 @Serializable
@@ -176,6 +178,7 @@ data class UpdateDocumentRequest(
     val title: String? = null,
     val summary: String? = null,
     val keyPoints: List<KeyPointInput>? = null,
+    val favourite: Boolean? = null,
 )
 
 @Serializable data class AddTagRequest(val name: String)

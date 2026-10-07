@@ -1,53 +1,54 @@
 {
- "id": "0192a3b4-0000-7000-8000-0000000000d2",
- "title": "Payslip — September 2026",
- "titleSource": "filename",
- "originalFilename": "Payslip — September 2026.pdf",
- "fileType": "pdf",
- "mimeType": "application/pdf",
- "sizeBytes": 212000,
- "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
- "pageCount": null,
- "language": null,
- "status": "failed",
- "stage": "read",
- "failure": {
+  "id": "0192a3b4-0000-7000-8000-0000000000d2",
+  "title": "Payslip — September 2026",
+  "titleSource": "filename",
+  "originalFilename": "Payslip — September 2026.pdf",
+  "fileType": "pdf",
+  "mimeType": "application/pdf",
+  "sizeBytes": 212000,
+  "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  "pageCount": null,
+  "language": null,
+  "status": "failed",
   "stage": "read",
-  "code": "PDF_ENCRYPTED"
- },
- "ocr": false,
- "summary": null,
- "keyPoints": [],
- "docType": null,
- "summaryStatus": "pending",
- "indexStatus": "pending",
- "categoryIds": [],
- "tags": [],
- "suggestion": {
-  "state": "none",
-  "categoryId": null,
-  "categoryName": null
- },
- "userEdited": {
-  "title": false,
-  "summary": false,
-  "keyPoints": false
- },
- "thumbnailVersion": null,
- "createdAt": "2026-10-03T09:52:00.000Z",
- "updatedAt": "2026-10-03T09:53:10.000Z",
- "readyAt": null,
- "lastOpenedAt": null,
- "processing": [
-  {
-   "stage": "read",
-   "attempt": 1,
-   "status": "failed",
-   "errorCode": "PDF_ENCRYPTED",
-   "queuedAt": "2026-10-03T09:52:01.000Z",
-   "startedAt": "2026-10-03T09:52:02.000Z",
-   "finishedAt": "2026-10-03T09:52:03.000Z",
-   "durationMs": 1200
-  }
- ]
+  "failure": {
+    "stage": "read",
+    "code": "PDF_ENCRYPTED"
+  },
+  "ocr": false,
+  "summary": null,
+  "keyPoints": [],
+  "docType": null,
+  "summaryStatus": "pending",
+  "indexStatus": "pending",
+  "categoryIds": [],
+  "tags": [],
+  "suggestion": {
+    "state": "none",
+    "categoryId": null,
+    "categoryName": null
+  },
+  "userEdited": {
+    "title": false,
+    "summary": false,
+    "keyPoints": false
+  },
+  "thumbnailVersion": null,
+  "createdAt": "2026-10-03T09:52:00.000Z",
+  "updatedAt": "2026-10-03T09:53:10.000Z",
+  "readyAt": null,
+  "lastOpenedAt": null,
+  "favouritedAt": null,
+  "processing": [
+    {
+      "stage": "read",
+      "attempt": 1,
+      "status": "failed",
+      "errorCode": "PDF_ENCRYPTED",
+      "queuedAt": "2026-10-03T09:52:01.000Z",
+      "startedAt": "2026-10-03T09:52:02.000Z",
+      "finishedAt": "2026-10-03T09:52:03.000Z",
+      "durationMs": 1200
+    }
+  ]
 }

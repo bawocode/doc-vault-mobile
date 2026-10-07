@@ -7,6 +7,11 @@ import app.docvault.data.documents.LibraryController
 import app.docvault.data.documents.LibraryStore
 import app.docvault.data.documents.UpdateDocumentRequest
 import app.docvault.data.search.SearchStore
+import app.docvault.data.highlights.HighlightColor
+import app.docvault.data.highlights.HighlightDto
+import app.docvault.data.highlights.HighlightRepository
+import app.docvault.data.viewer.PageSelection
+import app.docvault.data.viewer.TextSelection
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -52,7 +57,62 @@ class ViewerViewModel(
     private val cache: DocumentCache,
     private val controller: LibraryController,
     private val prompts: SearchStore,
+    private val highlightRepo: HighlightRepository,
 ) : ViewModel() {
+    /** Your highlights and notes in this document, in reading order (offline-first). */
+    val highlights: StateFlow<List<HighlightDto>> = highlightRepo.forDocument(target.documentId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The text being selected for a new highlight; null when nothing is selected. */
+    private val _selection = MutableStateFlow<PageSelection?>(null)
+    val selection: StateFlow<PageSelection?> = _selection.asStateFlow()
+    fun select(sel: PageSelection?) { _selection.value = sel }
+
+    /** The last colour used is the default for the next highlight. */
+    private val _lastColor = MutableStateFlow(HighlightColor.Yellow)
+    val lastColor: StateFlow<HighlightColor> = _lastColor.asStateFlow()
+
+    fun highlightSelection(color: HighlightColor, note: String? = null) {
+        val sel = _selection.value ?: return
+        val page = (state.value as? ViewerState.Ready)?.layout?.page(sel.page) ?: return
+        val text = TextSelection.text(page, sel).take(2000)
+        if (text.isEmpty()) return
+        _lastColor.value = color
+        _selection.value = null
+        viewModelScope.launch { highlightRepo.create(target.documentId, sel.page, sel.start, sel.end, text, color, note) }
+    }
+
+    fun selectedText(): String? {
+        val sel = _selection.value ?: return null
+        val page = (state.value as? ViewerState.Ready)?.layout?.page(sel.page) ?: return null
+        return TextSelection.text(page, sel)
+    }
+
+    fun recolor(h: HighlightDto, color: HighlightColor) {
+        _lastColor.value = color
+        viewModelScope.launch { highlightRepo.save(h.copy(color = color.key)) }
+    }
+    fun setNote(h: HighlightDto, note: String?) = viewModelScope.launch { highlightRepo.save(h.copy(note = note?.trim()?.ifEmpty { null })) }
+    fun deleteHighlight(h: HighlightDto) = viewModelScope.launch { highlightRepo.delete(h) }
+
+    fun toggleFavourite() = viewModelScope.launch {
+        val d = doc.value ?: return@launch
+        controller.setFavourite(d.id, d.favouritedAt == null)
+    }
+
+    /** Page zoom (bigger text): 1× fits the width; pinch or A−/A+ (2026-10-07). */
+    private val _zoom = MutableStateFlow(1f)
+    val zoom: StateFlow<Float> = _zoom.asStateFlow()
+    fun zoomBy(factor: Float) = _zoom.update { (it * factor).coerceIn(MIN_ZOOM, MAX_ZOOM) }
+    fun zoomStep(up: Boolean) = _zoom.update { z ->
+        if (up) ZOOM_STEPS.firstOrNull { it > z + 0.01f } ?: MAX_ZOOM else ZOOM_STEPS.lastOrNull { it < z - 0.01f } ?: MIN_ZOOM
+    }
+
+    companion object {
+        const val MIN_ZOOM = 1f
+        const val MAX_ZOOM = 3f
+        val ZOOM_STEPS = listOf(1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
+    }
     /** The live card (edits, tags, suggestion) while the viewer is open. */
     val doc: StateFlow<DocumentDto?> = library.feed().map { docs -> docs.firstOrNull { it.id == target.documentId } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -76,6 +136,7 @@ class ViewerViewModel(
 
     init {
         viewModelScope.launch { load() }
+        viewModelScope.launch { highlightRepo.refresh(target.documentId) }
     }
 
     fun retry() = viewModelScope.launch { load() }

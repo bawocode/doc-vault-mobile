@@ -45,6 +45,7 @@ class LibraryController(
     val network: NetworkMonitor,
     val settings: UploadSettings,
     private val background: BackgroundUploader,
+    val highlights: app.docvault.data.highlights.HighlightRepository,
     /** False where uploads only run while the app is open (iOS for now): the queue screen says so. */
     val backgroundUploads: Boolean = background !is app.docvault.data.offline.ForegroundOnlyUploader,
 ) {
@@ -61,10 +62,12 @@ class LibraryController(
         launch {
             network.status.map { it.online }.distinctUntilChanged().filter { it }.collect {
                 outbox.flush()
+                highlights.flush()
                 sync.request()
             }
         }
         launch { outbox.refused.collect { _messages.emit(LibraryMessage.ActionFailed(it)) } }
+        launch { highlights.refused.collect { _messages.emit(LibraryMessage.ActionFailed(it.take(40))) } }
         // Anything still waiting carries on in the background when the app leaves the screen.
         launch {
             var lastWifiOnly: Boolean? = null
@@ -114,6 +117,9 @@ class LibraryController(
         if (request.keyPoints == null) outbox.edit(id, title = request.title, summary = request.summary)
         else act(id) { api.update(id, request) }
     }
+
+    /** Favourites tab: works offline like the other edits (OFF-7). */
+    suspend fun setFavourite(id: String, favourite: Boolean) = outbox.edit(id, favourite = favourite)
 
     /** Rename a card, including one still uploading or queued offline (SCR-p42). */
     suspend fun rename(id: String, title: String) = outbox.edit(id, title = title.trim())
@@ -175,6 +181,7 @@ class LibraryController(
         // Best effort: release half-finished multipart uploads on the server (no wait if offline).
         for (u in store.allUploads()) u.uploadId?.let { id -> runCatching { withTimeout(3_000) { api.abortUpload(id) } } }
         offline.clear()
+        highlights.clear()
         store.clear()
         files.wipe()
         thumbnails.clear()

@@ -1,6 +1,25 @@
 package app.docvault.ui.viewer
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.docvault.data.highlights.HighlightColor
+import app.docvault.data.highlights.HighlightDto
+import app.docvault.data.viewer.PageSelection
+import app.docvault.data.viewer.TextSelection
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -89,6 +109,14 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
     val liveDoc by vm.doc.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val autoCategorise by vm.autoCategorise.collectAsStateWithLifecycle()
+    val highlights by vm.highlights.collectAsStateWithLifecycle()
+    val selection by vm.selection.collectAsStateWithLifecycle()
+    val lastColor by vm.lastColor.collectAsStateWithLifecycle()
+    val zoom by vm.zoom.collectAsStateWithLifecycle()
+    var tapped by remember { mutableStateOf<HighlightDto?>(null) }
+    var noteFor by remember { mutableStateOf<NoteTarget?>(null) }
+    var listOpen by remember { mutableStateOf(false) }
+    @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var summaryOpen by remember { mutableStateOf(false) }
     var categoriseOpen by remember { mutableStateOf(false) }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
@@ -102,13 +130,31 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
             is ViewerState.Unsupported -> s.doc
             is ViewerState.Failed -> s.doc
         }
-        ViewerHeader(doc, findAvailable = (state as? ViewerState.Ready)?.layout != null, onBack = onBack, onFind = vm::openFind)
+        val ready = state as? ViewerState.Ready
+        ViewerHeader(
+            liveDoc ?: doc, findAvailable = ready?.layout != null, onBack = onBack, onFind = vm::openFind,
+            onFavourite = { vm.toggleFavourite(); Unit }.takeIf { liveDoc != null },
+            highlightCount = highlights.size, onHighlights = { listOpen = true }.takeIf { ready?.layout != null },
+        )
         if (find.open) FindBar(find, vm::findQuery, vm::previousMatch, vm::nextMatch, vm::closeFind)
         else if (vm.target.origin != ViewerTarget.Origin.Library) OriginBar(vm.target, onBack)
         Box(Modifier.weight(1f)) {
             when (val s = state) {
                 is ViewerState.Loading -> LoadingState(s)
-                is ViewerState.Ready -> Pages(s, vm.target, find, jumpTo, onSummary = { summaryOpen = true }.takeIf { liveDoc != null })
+                is ViewerState.Ready -> Pages(
+                    s, vm.target, find, jumpTo, onSummary = { summaryOpen = true }.takeIf { liveDoc != null },
+                    userHighlights = highlights, selection = selection, onSelect = vm::select, onHighlightTap = { tapped = it },
+                    zoom = zoom, onZoomBy = vm::zoomBy, onZoomStep = vm::zoomStep,
+                    selectionBar = {
+                        SelectionBar(
+                            lastColor,
+                            onColor = { vm.highlightSelection(it) },
+                            onNote = { vm.selectedText()?.let { t -> noteFor = NoteTarget.New(t) } },
+                            onCopy = { vm.selectedText()?.let { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) }; vm.select(null) },
+                            onCancel = { vm.select(null) },
+                        )
+                    },
+                )
                 is ViewerState.NotOnPhone -> NotOnPhoneState(s.doc, onRetry = { vm.retry() })
                 is ViewerState.Unsupported -> UnsupportedState(s.doc)
                 is ViewerState.Failed -> Message(
@@ -118,6 +164,24 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
             }
         }
     }
+    tapped?.let { h ->
+        // Follow edits made from the sheet (colour) without closing it.
+        val live = highlights.firstOrNull { it.id == h.id } ?: h
+        HighlightSheet(
+            live,
+            onColor = { vm.recolor(live, it) },
+            onEditNote = { tapped = null; noteFor = NoteTarget.Existing(live) },
+            onDelete = { vm.deleteHighlight(live); tapped = null },
+            onDismiss = { tapped = null },
+        )
+    }
+    noteFor?.let { t ->
+        when (t) {
+            is NoteTarget.New -> NoteDialog(t.text, null, onSave = { vm.highlightSelection(lastColor, it); noteFor = null }, onDismiss = { noteFor = null })
+            is NoteTarget.Existing -> NoteDialog(t.h.text, t.h.note, onSave = { vm.setNote(t.h, it); noteFor = null }, onDismiss = { noteFor = null })
+        }
+    }
+    if (listOpen) HighlightsListSheet(highlights, onOpen = { jumpTo = it.page; listOpen = false }, onDismiss = { listOpen = false })
     val d = liveDoc
     if (summaryOpen && d != null) {
         SummarySheet(
@@ -138,7 +202,15 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
 }
 
 @Composable
-private fun ViewerHeader(doc: DocumentDto?, findAvailable: Boolean, onBack: () -> Unit, onFind: () -> Unit) {
+private fun ViewerHeader(
+    doc: DocumentDto?,
+    findAvailable: Boolean,
+    onBack: () -> Unit,
+    onFind: () -> Unit,
+    onFavourite: (() -> Unit)? = null,
+    highlightCount: Int = 0,
+    onHighlights: (() -> Unit)? = null,
+) {
     val c = DocVaultTheme.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1, vertical = DvSpace.s2), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(DvIcons.Back, contentDescription = "Back", tint = c.textPrimary) }
@@ -147,6 +219,31 @@ private fun ViewerHeader(doc: DocumentDto?, findAvailable: Boolean, onBack: () -
             doc?.let {
                 val meta = listOfNotNull(LibraryCopy.kindName(it.fileType), it.pageCount?.let(LibraryCopy::pages)).joinToString(" · ")
                 Text(meta, style = DocVaultTheme.type.meta.tabular(), color = c.textSecondary)
+            }
+        }
+        onFavourite?.let { toggle ->
+            val fav = doc?.favouritedAt != null
+            IconButton(onClick = toggle) {
+                Icon(
+                    if (fav) DvIcons.StarFilled else DvIcons.Star,
+                    contentDescription = if (fav) "Remove from favourites" else "Add to favourites",
+                    tint = if (fav) c.statusWarning else c.textPrimary,
+                )
+            }
+        }
+        onHighlights?.let { open ->
+            IconButton(onClick = open) {
+                Box {
+                    Icon(DvIcons.Highlights, contentDescription = "Highlights and notes, $highlightCount", tint = c.textPrimary)
+                    if (highlightCount > 0) {
+                        Text(
+                            "$highlightCount", style = DocVaultTheme.type.meta, color = c.textOnBrand,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp)
+                                .background(c.brandPrimary, RoundedCornerShape(DvRadius.pill)).padding(horizontal = 4.dp)
+                                .clearAndSetSemantics {},
+                        )
+                    }
+                }
             }
         }
         if (findAvailable) IconButton(onClick = onFind) { Icon(DvIcons.Search, contentDescription = "Find in document", tint = c.textPrimary) }
@@ -192,7 +289,21 @@ private fun FindBar(find: FindState, onQuery: (String) -> Unit, onPrev: () -> Un
 }
 
 @Composable
-private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState, jumpTo: Int?, onSummary: (() -> Unit)?) {
+private fun Pages(
+    s: ViewerState.Ready,
+    target: ViewerTarget,
+    find: FindState,
+    jumpTo: Int?,
+    onSummary: (() -> Unit)?,
+    userHighlights: List<HighlightDto> = emptyList(),
+    selection: PageSelection? = null,
+    onSelect: (PageSelection?) -> Unit = {},
+    onHighlightTap: (HighlightDto) -> Unit = {},
+    zoom: Float = 1f,
+    onZoomBy: (Float) -> Unit = {},
+    onZoomStep: (Boolean) -> Unit = {},
+    selectionBar: @Composable () -> Unit = {},
+) {
     val c = DocVaultTheme.colors
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -206,9 +317,14 @@ private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState, j
         snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { sliderValue = it.toFloat() }
     }
     Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val widthPx = with(LocalDensity.current) { (maxWidth - DvSpace.s3 * 2).roundToPx() }.coerceIn(320, 1600)
-            LazyColumn(state = list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
+        BoxWithConstraints(Modifier.weight(1f).pinchToZoom(onZoomBy)) {
+            // Zoom widens the pages (bigger text) and scrolls sideways; pages re-render sharper, capped
+            // so a zoomed page stays a sensible bitmap size.
+            val pageWidth = maxWidth * zoom
+            val widthPx = with(LocalDensity.current) { (pageWidth - DvSpace.s3 * 2).roundToPx() }.coerceIn(320, MAX_RENDER_PX)
+            val sideways = rememberScrollState()
+            Box(Modifier.fillMaxSize().horizontalScroll(sideways, enabled = zoom > 1.01f)) {
+            LazyColumn(state = list, modifier = Modifier.width(pageWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
                 items(pageCount, key = { it }) { index ->
                     val layoutPage = s.layout?.page(index + 1)
                     val highlights = buildList {
@@ -221,10 +337,28 @@ private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState, j
                             }
                         }
                     }
-                    PageView(s.renderer, index, layoutPage, widthPx, highlights, Modifier.padding(horizontal = DvSpace.s3))
+                    val mine = userHighlights.filter { it.page == index + 1 }
+                    val inks = if (layoutPage == null) emptyList() else mine.flatMap { h ->
+                        HighlightResolver.resolve(layoutPage, h.startOffset, h.endOffset).map { it to HighlightColor.of(h.color).fill() }
+                    }
+                    val selected = if (layoutPage != null && selection?.page == index + 1) HighlightResolver.resolve(layoutPage, selection.start, selection.end) else emptyList()
+                    PageView(
+                        s.renderer, index, layoutPage, widthPx, highlights, Modifier.padding(horizontal = DvSpace.s3),
+                        inks = inks, selected = selected,
+                        onSelect = onSelect,
+                        onTapAt = { x, y ->
+                            val hit = layoutPage?.let { p -> TextSelection.hit(p, mine.map { Triple(it.page, it.startOffset, it.endOffset) }, x, y) }
+                            when {
+                                hit != null -> { onSelect(null); onHighlightTap(mine[hit]) }
+                                else -> onSelect(null)
+                            }
+                        },
+                    )
                 }
             }
+            }
         }
+        if (selection != null) selectionBar()
         // Footer: "Page 7 of 12" + slider to jump (SCR-p22).
         Column(Modifier.fillMaxWidth().background(c.bgSurface).navigationBarsPadding().padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,6 +368,17 @@ private fun Pages(s: ViewerState.Ready, target: ViewerTarget, find: FindState, j
                 color = c.textSecondary,
                 modifier = Modifier.weight(1f).semantics { contentDescription = "Page ${sliderValue.roundToInt() + 1} of $pageCount" },
             )
+            // Text size: zoom the page (pinch works too).
+            TextButton(onClick = { onZoomStep(false) }, enabled = zoom > 1.01f, modifier = Modifier.semantics { contentDescription = "Smaller text" }) {
+                Text("A−", style = DocVaultTheme.type.label)
+            }
+            Text(
+                "${(zoom * 100).roundToInt()}%", style = DocVaultTheme.type.meta.tabular(), color = c.textSecondary,
+                modifier = Modifier.semantics { contentDescription = "Zoom ${(zoom * 100).roundToInt()} percent" },
+            )
+            TextButton(onClick = { onZoomStep(true) }, enabled = zoom < ViewerViewModel.MAX_ZOOM - 0.01f, modifier = Modifier.semantics { contentDescription = "Larger text" }) {
+                Text("A+", style = DocVaultTheme.type.section)
+            }
             onSummary?.let { TextButton(onClick = it) { Text("Summary", style = DocVaultTheme.type.label) } }
             }
             if (pageCount > 1) {
@@ -257,17 +402,63 @@ private fun PageView(
     widthPx: Int,
     highlights: List<Pair<NormRect, Boolean>>,
     modifier: Modifier = Modifier,
+    inks: List<Pair<NormRect, androidx.compose.ui.graphics.Color>> = emptyList(),
+    selected: List<NormRect> = emptyList(),
+    onSelect: (PageSelection?) -> Unit = {},
+    onTapAt: (x: Float, y: Float) -> Unit = { _, _ -> },
 ) {
     val c = DocVaultTheme.colors
+    val haptics = LocalHapticFeedback.current
+    // The gesture handlers outlive recompositions (keyed on the layout): always call the latest callbacks.
+    val tapAt by rememberUpdatedState(onTapAt)
+    val select by rememberUpdatedState(onSelect)
     val bitmap by produceState<ImageBitmap?>(null, renderer, index, widthPx) { value = renderer.render(index, widthPx) }
     val aspect = bitmap?.let { it.width.toFloat() / it.height } ?: layout?.aspect?.toFloat() ?: 0.707f
     Box(
         modifier.fillMaxWidth().aspectRatio(aspect).background(androidx.compose.ui.graphics.Color.White)
             .border(1.dp, c.borderDefault)
-            .semantics { contentDescription = "Page ${index + 1}" },
+            .semantics { contentDescription = "Page ${index + 1}" }
+            // Tap: open a highlight, or clear the selection.
+            .pointerInput(layout) { detectTapGestures(onLongPress = {}) { o -> tapAt(o.x / size.width, o.y / size.height) } }
+            // Press and hold on a word to select it; keep holding and drag to select more (whole words).
+            .then(
+                if (layout == null || layout.words.isEmpty()) Modifier
+                else Modifier.pointerInput(layout) {
+                    var anchor = -1
+                    var pos = Offset.Zero
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { o ->
+                            pos = o
+                            val w = TextSelection.wordAt(layout, o.x / size.width, o.y / size.height)
+                            anchor = w ?: -1
+                            if (w != null) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                select(TextSelection.between(layout, w, w))
+                            }
+                        },
+                        onDrag = { change, by ->
+                            if (anchor < 0) return@detectDragGesturesAfterLongPress
+                            change.consume()
+                            pos += by
+                            TextSelection.wordAt(layout, pos.x / size.width, pos.y / size.height, slop = 0.08f)?.let { select(TextSelection.between(layout, anchor, it)) }
+                        },
+                    )
+                },
+            ),
     ) {
         bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
             ?: CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), strokeWidth = 2.dp, color = c.brandPrimary)
+        if (inks.isNotEmpty() || selected.isNotEmpty()) {
+            Canvas(Modifier.fillMaxSize()) {
+                for ((r, ink) in inks) {
+                    drawRect(ink, Offset(r.left * size.width, r.top * size.height), Size(r.width * size.width, r.height * size.height), blendMode = BlendMode.Multiply)
+                }
+                // The selection being made: brand blue, see-through.
+                for (r in selected) {
+                    drawRect(c.brandPrimary.copy(alpha = 0.28f), Offset(r.left * size.width, r.top * size.height), Size(r.width * size.width, r.height * size.height))
+                }
+            }
+        }
         if (highlights.isNotEmpty()) {
             Canvas(Modifier.fillMaxSize()) {
                 // Multiply keeps the page's text visible through the highlight (DS-1 highlight/passage).
@@ -341,3 +532,31 @@ private fun Message(title: String, body: String, action: @Composable () -> Unit)
     }
 }
 
+/** Above this the page bitmap is just scaled: about 2,200 px wide keeps a page near 20 MB. */
+private const val MAX_RENDER_PX = 2200
+
+/** The note being written: for a new highlight from the selection, or an existing one. */
+private sealed interface NoteTarget {
+    data class New(val text: String) : NoteTarget
+    data class Existing(val h: HighlightDto) : NoteTarget
+}
+
+/**
+ * Two-finger pinch changes the zoom. Watches the Initial pass and only consumes when two fingers are
+ * down, so one-finger scrolling, taps and press-and-hold selection are untouched.
+ */
+private fun Modifier.pinchToZoom(onZoomBy: (Float) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.changes.count { it.pressed } >= 2) {
+                val z = event.calculateZoom()
+                if (z != 1f) {
+                    onZoomBy(z)
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        } while (event.changes.any { it.pressed })
+    }
+}

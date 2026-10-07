@@ -1,0 +1,50 @@
+-- Highlights and their notes, cached per document (server is the source of truth). `json` is the
+-- HighlightDto. Edits are written here at once and queued in highlight_pending until the server has them.
+CREATE TABLE highlight (
+  id TEXT NOT NULL PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  page INTEGER NOT NULL,
+  start_offset INTEGER NOT NULL,
+  json TEXT NOT NULL
+);
+
+CREATE INDEX highlight_document ON highlight(document_id, page, start_offset);
+
+upsertHighlight:
+INSERT OR REPLACE INTO highlight (id, document_id, page, start_offset, json) VALUES (?, ?, ?, ?, ?);
+
+deleteHighlight:
+DELETE FROM highlight WHERE id = ?;
+
+highlightsFor:
+SELECT json FROM highlight WHERE document_id = ? ORDER BY page, start_offset;
+
+deleteHighlightsFor:
+DELETE FROM highlight WHERE document_id = ?;
+
+clearHighlights:
+DELETE FROM highlight;
+
+-- One row per highlight: the latest save (op 'save', json = HighlightDto) or 'delete'.
+CREATE TABLE highlight_pending (
+  id TEXT NOT NULL PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  op TEXT NOT NULL,
+  json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+putHighlightPending:
+INSERT OR REPLACE INTO highlight_pending (id, document_id, op, json, updated_at) VALUES (?, ?, ?, ?, ?);
+
+highlightPending:
+SELECT * FROM highlight_pending ORDER BY updated_at;
+
+highlightPendingFor:
+SELECT * FROM highlight_pending WHERE document_id = ?;
+
+deleteHighlightPending:
+DELETE FROM highlight_pending WHERE id = ? AND updated_at = ?;
+
+clearHighlightPending:
+DELETE FROM highlight_pending;

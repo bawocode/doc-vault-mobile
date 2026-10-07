@@ -130,6 +130,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
         onReview = { card -> scope.launch { reviewOf = vm.document(card.id) } },
         onMove = { card -> scope.launch { moveOf = vm.document(card.id) } },
         onShare = { card -> shareOf = card },
+        onFavourite = { card, fav -> vm.setFavourite(card.id, fav) },
         onDropOnCategory = { card, categoryId ->
             scope.launch {
                 val before = vm.document(card.id)?.categoryIds ?: return@launch

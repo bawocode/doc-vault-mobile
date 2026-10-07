@@ -69,6 +69,8 @@ sealed interface CardModel {
         /** "File this under Finance?" — the categorise sheet is waiting (CAT-7). */
         val suggestedCategory: String? = null,
         val reviewPending: Boolean = false,
+        /** In the Favourites tab (star on the card). */
+        val favourite: Boolean = false,
     ) : CardModel
 }
 
@@ -88,6 +90,7 @@ fun CardModel.spokenSummary(): String = buildString {
         is CardModel.Ready -> {
             c.meta.split(" · ").drop(1).forEach { append(", ").append(it) }
             c.category?.let { append(", ").append(it) }
+            if (c.favourite) append(", favourite")
             append(", ready")
             if (c.scanned) append(", scanned")
             if (c.fileOnly) append(", kept as a file, not searchable")
@@ -177,6 +180,7 @@ private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: Docum
                 tags = tags.map { it.name },
                 suggestedCategory = suggestion?.categoryName,
                 reviewPending = suggestion?.state == "pending",
+                favourite = favouritedAt != null,
             )
         }
     }

@@ -75,6 +75,13 @@ object DvIcons {
         moveTo(20f, 15f); lineTo(20f, 20f); lineTo(15f, 20f); moveTo(9f, 20f); lineTo(4f, 20f); lineTo(4f, 15f)
         moveTo(7f, 12f); lineTo(17f, 12f)
     }
+    val Star = icon("Star", filled = false) { starShape() }
+    val StarFilled = icon("StarFilled", filled = true) { starShape() }
+    /** A marker pen over a line: highlights and notes. */
+    val Highlights = icon("Highlights", filled = false) {
+        moveTo(14.5f, 4.5f); lineTo(19.5f, 9.5f); lineTo(11f, 18f); lineTo(6f, 18f); lineTo(6f, 13f); close()
+        moveTo(4f, 21f); lineTo(20f, 21f)
+    }
     val Chevron = icon("Chevron", filled = false) { moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f) }
     // Share: a box with an arrow leaving it (the system "share" glyph, platform-neutral).
     val Share = icon("Share", filled = false) {
@@ -99,6 +106,11 @@ private fun icon(name: String, filled: Boolean, shape: PathBuilder.() -> Unit): 
         strokeLineJoin = StrokeJoin.Round,
         pathBuilder = shape,
     ).build()
+
+// Five-pointed star (favourites).
+private fun PathBuilder.starShape() {
+    moveTo(12.0f, 3.1f); lineTo(14.35f, 9.36f); lineTo(21.04f, 9.66f); lineTo(15.8f, 13.84f); lineTo(17.58f, 20.29f); lineTo(12.0f, 16.6f); lineTo(6.42f, 20.29f); lineTo(8.2f, 13.84f); lineTo(2.96f, 9.66f); lineTo(9.65f, 9.36f); close()
+}
 
 // Three stacked documents.
 private fun PathBuilder.libraryShape() {

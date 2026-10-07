@@ -15,7 +15,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
 /**
- * Edits that work offline (OFF-7): rename, summary and categories are recorded per field, shown on this
+ * Edits that work offline (OFF-7): rename, summary, categories and favourite are recorded per field, shown on this
  * phone at once, and sent when the server can take them — after reconnecting, or after the document's
  * upload completes. Per field, the last edit wins (ADR-0008): the outbox keeps only the newest value, and
  * the server applies whatever arrives last.
@@ -31,9 +31,9 @@ class Outbox(
     /** Titles of documents whose queued edit the server refused (snackbar). */
     val refused: SharedFlow<String> = _refused.asSharedFlow()
 
-    suspend fun edit(id: String, title: String? = null, summary: String? = null, categoryIds: List<String>? = null) {
+    suspend fun edit(id: String, title: String? = null, summary: String? = null, categoryIds: List<String>? = null, favourite: Boolean? = null) {
         val upload = library.upload(id)
-        if (upload != null && summary == null) {
+        if (upload != null && summary == null && favourite == null) {
             val notStarted = library.editPendingUpload(id, title ?: upload.title, categoryIds ?: upload.categoryIds)
             if (notStarted) return // travels with initiate ("chosen while offline, applied on upload")
         }
@@ -41,6 +41,7 @@ class Outbox(
         title?.let { store.putOutbox(OutboxEntry(id, TITLE, it, at)) }
         summary?.let { store.putOutbox(OutboxEntry(id, SUMMARY, it, at)) }
         categoryIds?.let { store.putOutbox(OutboxEntry(id, CATEGORIES, encode(it), at)) }
+        favourite?.let { store.putOutbox(OutboxEntry(id, FAVOURITE, it.toString(), at)) }
         library.document(id)?.let { library.upsert(overlay(it)) }
         flush()
     }
@@ -58,6 +59,8 @@ class Outbox(
             TITLE -> d.copy(title = e.value)
             SUMMARY -> d.copy(summary = e.value)
             CATEGORIES -> d.copy(categoryIds = decode(e.value))
+            // Shown at once; the server sets the real time. Keep an existing time so the order holds.
+            FAVOURITE -> d.copy(favouritedAt = if (e.value == "true") d.favouritedAt ?: kotlin.time.Instant.fromEpochMilliseconds(e.updatedAt).toString() else null)
             else -> d
         }
     }
@@ -73,8 +76,11 @@ class Outbox(
             try {
                 val fields = entries.associateBy { it.field }
                 var doc: DocumentDto? = null
-                if (fields[TITLE] != null || fields[SUMMARY] != null) {
-                    doc = api.update(id, UpdateDocumentRequest(title = fields[TITLE]?.value, summary = fields[SUMMARY]?.value))
+                if (fields[TITLE] != null || fields[SUMMARY] != null || fields[FAVOURITE] != null) {
+                    doc = api.update(
+                        id,
+                        UpdateDocumentRequest(title = fields[TITLE]?.value, summary = fields[SUMMARY]?.value, favourite = fields[FAVOURITE]?.value?.toBooleanStrict()),
+                    )
                 }
                 fields[CATEGORIES]?.let { doc = api.setCategories(id, decode(it.value)) }
                 entries.forEach { store.deleteOutbox(it) } // a newer edit made meanwhile has a new timestamp and stays
@@ -96,6 +102,7 @@ class Outbox(
         const val TITLE = "title"
         const val SUMMARY = "summary"
         const val CATEGORIES = "categoryIds"
+        const val FAVOURITE = "favourite"
         private val idList = ListSerializer(String.serializer())
         private fun encode(ids: List<String>) = ApiJson.encodeToString(idList, ids)
         private fun decode(value: String): List<String> = ApiJson.decodeFromString(idList, value)

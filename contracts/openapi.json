@@ -617,6 +617,12 @@
             "nullable": true,
             "type": "object"
           },
+          "favouritedAt": {
+            "description": "Set when marked as a favourite",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "fileType": {
             "enum": [
               "pdf",
@@ -780,6 +786,7 @@
           "updatedAt",
           "readyAt",
           "lastOpenedAt",
+          "favouritedAt",
           "processing"
         ],
         "type": "object"
@@ -809,6 +816,12 @@
             ],
             "nullable": true,
             "type": "object"
+          },
+          "favouritedAt": {
+            "description": "Set when marked as a favourite",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
           },
           "fileType": {
             "enum": [
@@ -965,7 +978,8 @@
           "createdAt",
           "updatedAt",
           "readyAt",
-          "lastOpenedAt"
+          "lastOpenedAt",
+          "favouritedAt"
         ],
         "type": "object"
       },
@@ -1220,6 +1234,79 @@
         ],
         "type": "object"
       },
+      "HighlightDto": {
+        "properties": {
+          "color": {
+            "enum": [
+              "yellow",
+              "green",
+              "blue",
+              "pink",
+              "purple"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "endOffset": {
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "startOffset": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "page",
+          "startOffset",
+          "endOffset",
+          "text",
+          "color",
+          "note",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "HighlightListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "InitiateUploadDto": {
         "properties": {
           "categoryIds": {
@@ -1236,6 +1323,7 @@
             "type": "string"
           },
           "filename": {
+            "description": "No control characters",
             "example": "Lease Agreement — Flat 4B.pdf",
             "maxLength": 255,
             "type": "string"
@@ -2066,6 +2154,58 @@
         ],
         "type": "object"
       },
+      "SaveHighlightDto": {
+        "properties": {
+          "color": {
+            "enum": [
+              "yellow",
+              "green",
+              "blue",
+              "pink",
+              "purple"
+            ],
+            "type": "string"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "endOffset": {
+            "description": "Exclusive end offset",
+            "minimum": 1,
+            "type": "number"
+          },
+          "note": {
+            "maxLength": 5000,
+            "nullable": true,
+            "type": "string"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "startOffset": {
+            "description": "Character offset into the page text layout",
+            "minimum": 0,
+            "type": "number"
+          },
+          "text": {
+            "description": "The highlighted text; a note’s title",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "page",
+          "startOffset",
+          "endOffset",
+          "text",
+          "color"
+        ],
+        "type": "object"
+      },
       "SaveNoteDto": {
         "properties": {
           "title": {
@@ -2643,6 +2783,10 @@
       },
       "UpdateDocumentDto": {
         "properties": {
+          "favourite": {
+            "description": "Mark or unmark as a favourite (Favourites tab)",
+            "type": "boolean"
+          },
           "keyPoints": {
             "items": {
               "$ref": "#/components/schemas/KeyPointInputDto"
@@ -3894,6 +4038,41 @@
         ]
       }
     },
+    "/v1/documents/{id}/highlights": {
+      "get": {
+        "operationId": "HighlightsController_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "highlights"
+        ]
+      }
+    },
     "/v1/documents/{id}/keep-file-only": {
       "post": {
         "operationId": "DocumentsController_keepFileOnly",
@@ -4453,6 +4632,77 @@
         ],
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/v1/highlights/{id}": {
+      "delete": {
+        "operationId": "HighlightsController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "highlights"
+        ]
+      },
+      "put": {
+        "operationId": "HighlightsController_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveHighlightDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "highlights"
         ]
       }
     },

@@ -122,6 +122,7 @@ class LibraryViewModel(
         viewModelScope.launch { controller.resolveSuggestion(id, action, categoryIds, keepTagIds) }
 
     fun setCategories(id: String, categoryIds: List<String>) = viewModelScope.launch { controller.setCategories(id, categoryIds) }
+    fun setFavourite(id: String, favourite: Boolean) = viewModelScope.launch { controller.setFavourite(id, favourite) }
 
     fun addToCategories(ids: Collection<String>, categoryIds: List<String>) {
         stopSelecting()

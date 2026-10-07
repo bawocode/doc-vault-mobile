@@ -1,0 +1,18 @@
+-- v5 → v6: highlights and notes. Mirrors Highlights.sq.
+CREATE TABLE highlight (
+  id TEXT NOT NULL PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  page INTEGER NOT NULL,
+  start_offset INTEGER NOT NULL,
+  json TEXT NOT NULL
+);
+
+CREATE INDEX highlight_document ON highlight(document_id, page, start_offset);
+
+CREATE TABLE highlight_pending (
+  id TEXT NOT NULL PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  op TEXT NOT NULL,
+  json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
