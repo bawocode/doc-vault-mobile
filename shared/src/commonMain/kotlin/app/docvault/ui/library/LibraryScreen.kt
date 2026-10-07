@@ -73,7 +73,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Library (SCR-p17/p20): the live feed of cards, the Add flow, Select mode and delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}, onQueue: () -> Unit = {}, onNotes: () -> Unit = {}) {
+fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}, onQueue: () -> Unit = {}, onNotes: () -> Unit = {}, currentId: String? = null) {
     val vm = koinViewModel<LibraryViewModel>()
     val picker = koinViewModel<AddPickerViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -195,7 +195,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                             horizontalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
                         ) {
                             items(state.cards, key = { it.id }) { card ->
-                                DocumentCard(card, actions, selecting = state.selecting, selected = card.id in state.selected, onToggle = vm::toggle, drag = drag)
+                                DocumentCard(card, actions, selecting = state.selecting, selected = card.id in state.selected || card.id == currentId, onToggle = vm::toggle, drag = drag)
                             }
                         }
                     }

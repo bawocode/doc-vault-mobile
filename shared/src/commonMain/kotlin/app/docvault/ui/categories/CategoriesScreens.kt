@@ -170,7 +170,7 @@ fun CategoriesScreen(vm: CategoriesViewModel, onOpen: (CategoryKey) -> Unit, onE
 
 /** One category's documents (SCR-p37), with an empty state and "might belong here" suggestions. */
 @Composable
-fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTarget) -> Unit, onBack: () -> Unit) {
+fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTarget) -> Unit, onBack: () -> Unit, currentId: String? = null) {
     val state by vm.state.collectAsStateWithLifecycle()
     val c = DocVaultTheme.colors
     val category = state.tiles.firstOrNull { it.category.id == key.id }?.category
@@ -211,7 +211,7 @@ fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTar
                 }
             }
             items(cards, key = { it.id }) { card ->
-                DocumentCard(card, CardActions(onOpen = { if (it is CardModel.Ready) onOpen(ViewerTarget(it.id)) }, onMove = { moveOf = it.id }, onShare = { shareOf = it }))
+                DocumentCard(card, CardActions(onOpen = { if (it is CardModel.Ready) onOpen(ViewerTarget(it.id)) }, onMove = { moveOf = it.id }, onShare = { shareOf = it }), selected = card.id == currentId)
             }
             if (mightBelong.isNotEmpty()) {
                 item(span = StaggeredGridItemSpan.FullLine) { Text("Might belong here", style = DocVaultTheme.type.label, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s4)) }

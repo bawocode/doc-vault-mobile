@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import app.docvault.ui.adaptive.AdaptiveInfo
 import app.docvault.ui.adaptive.rememberAdaptiveInfo
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -114,7 +115,13 @@ import kotlin.math.roundToInt
  * target page with the passage highlighted and scrolled into view; find in document; page slider.
  */
 @Composable
-fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentId: String, title: String) -> Unit)? = null) {
+fun ViewerScreen(
+    vm: ViewerViewModel,
+    onBack: () -> Unit,
+    onSimilar: ((documentId: String, title: String) -> Unit)? = null,
+    /** The detail pane of a list-detail layout (tablets): the pane's width, not the window's, decides the side panel. */
+    paneWidthDp: Float? = null,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val find by vm.find.collectAsStateWithLifecycle()
     val liveDoc by vm.doc.collectAsStateWithLifecycle()
@@ -129,7 +136,8 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
     var listOpen by remember { mutableStateOf(false) }
     // Large screens and foldables: Highlights & notes and the Summary live in a collapsible side pane
     // (Material 3 supporting pane); phones keep the sheets.
-    val adaptive = rememberAdaptiveInfo()
+    val window = rememberAdaptiveInfo()
+    val adaptive = paneWidthDp?.let { AdaptiveInfo(it, window.heightDp) } ?: window
     val placement = PanelPlacement.of(adaptive)
     val paneMode = placement != PanelPlacement.Sheet && state is ViewerState.Ready
     var panelOpen by rememberSaveable { mutableStateOf(false) }
@@ -154,7 +162,7 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
         }
         val ready = state as? ViewerState.Ready
         ViewerHeader(
-            liveDoc ?: doc, findAvailable = ready?.layout != null, onBack = onBack, onFind = vm::openFind,
+            liveDoc ?: doc, findAvailable = ready?.layout != null, onBack = onBack, onFind = vm::openFind, inPane = paneWidthDp != null,
             onFavourite = { vm.toggleFavourite(); Unit }.takeIf { liveDoc != null },
             highlightCount = highlights.size,
             onHighlights = {
@@ -293,10 +301,15 @@ private fun ViewerHeader(
     onHighlights: (() -> Unit)? = null,
     /** The side pane is showing Highlights & notes (large screens): the button reads as a toggle. */
     panelOpen: Boolean = false,
+    /** In a list-detail pane: "Close" instead of "Back". */
+    inPane: Boolean = false,
 ) {
     val c = DocVaultTheme.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1, vertical = DvSpace.s2), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(DvIcons.Back, contentDescription = "Back", tint = c.textPrimary) }
+        IconButton(onClick = onBack) {
+            if (inPane) Icon(DvIcons.Close, contentDescription = "Close document", tint = c.textPrimary)
+            else Icon(DvIcons.Back, contentDescription = "Back", tint = c.textPrimary)
+        }
         Column(Modifier.weight(1f)) {
             Text(doc?.title ?: "", style = DocVaultTheme.type.section, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             doc?.let {

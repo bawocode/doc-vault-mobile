@@ -1,5 +1,6 @@
 package app.docvault.ui
 
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import app.docvault.ui.adaptive.ReadableWidth
@@ -220,10 +221,12 @@ private fun Shell() {
             if (!fullScreen && rail) AdaptiveNavigationRail(tabs.map { it.first }, selected, goToTab, Modifier.fillMaxHeight())
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.weight(1f)) {
                 composable<LibraryRoute> {
-                    LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) })
+                    DocumentsWithDetail(nav) { open, current ->
+                        LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = open, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) }, currentId = current)
+                    }
                 }
                 composable<FavouritesRoute> {
-                    app.docvault.ui.favourites.FavouritesScreen(koinViewModel(), onOpen = { nav.navigate(it.route()) })
+                    DocumentsWithDetail(nav) { open, current -> app.docvault.ui.favourites.FavouritesScreen(koinViewModel(), onOpen = open, currentId = current) }
                 }
                 composable<OfflineQueueRoute> { ReadableWidth {
                     OfflineQueueScreen(koinViewModel(), onBack = { nav.popBackStack() })
@@ -243,7 +246,8 @@ private fun Shell() {
                     CategoriesScreen(koinViewModel(), onOpen = { nav.navigate(CategoryRoute(it.id)) }, onEdit = { nav.navigate(ManageCategoriesRoute) })
                 }
                 composable<CategoryRoute> { e ->
-                    CategoryScreen(koinViewModel(), CategoryKey(e.toRoute<CategoryRoute>().categoryId), onOpen = { nav.navigate(it.route()) }, onBack = { nav.popBackStack() })
+                    val key = CategoryKey(e.toRoute<CategoryRoute>().categoryId)
+                    DocumentsWithDetail(nav) { open, current -> CategoryScreen(koinViewModel(), key, onOpen = open, onBack = { nav.popBackStack() }, currentId = current) }
                 }
                 composable<ManageCategoriesRoute> { ReadableWidth { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) } }
                 composable<AskRoute> { ReadableWidth {
@@ -336,4 +340,45 @@ private fun Shell() {
             }
         }
     }
+}
+
+/**
+ * A document list that, on large screens, opens documents beside itself (list-detail) instead of
+ * full screen. Each open document gets its own ViewModel store, cleared when another is chosen, so
+ * switching documents releases the previous one's renderer.
+ */
+@Composable
+private fun DocumentsWithDetail(
+    nav: androidx.navigation.NavController,
+    list: @Composable (open: (ViewerTarget) -> Unit, currentId: String?) -> Unit,
+) {
+    var selected by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    app.docvault.ui.adaptive.ListDetail(
+        selectedId = selected,
+        onCollapseToSingle = { id -> selected = null; nav.navigate(ViewerRoute(id)) },
+        list = { twoPane ->
+            list(
+                { t -> if (twoPane && t.range == null) selected = t.documentId else nav.navigate(t.route()) },
+                if (twoPane) selected else null,
+            )
+        },
+        detail = { id, width ->
+            androidx.compose.runtime.key(id) {
+                val owner = remember {
+                    object : androidx.lifecycle.ViewModelStoreOwner {
+                        override val viewModelStore = androidx.lifecycle.ViewModelStore()
+                    }
+                }
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { owner.viewModelStore.clear() } }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides owner) {
+                    ViewerScreen(
+                        koinViewModel<ViewerViewModel>(parameters = { parametersOf(ViewerTarget(id)) }),
+                        onBack = { selected = null },
+                        onSimilar = { i, t -> nav.navigate(SimilarRoute(i, t)) },
+                        paneWidthDp = width,
+                    )
+                }
+            }
+        },
+    )
 }

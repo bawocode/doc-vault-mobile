@@ -63,7 +63,7 @@ class FavouritesViewModel(store: LibraryStore, private val controller: LibraryCo
 }
 
 @Composable
-fun FavouritesScreen(vm: FavouritesViewModel, onOpen: (ViewerTarget) -> Unit) {
+fun FavouritesScreen(vm: FavouritesViewModel, onOpen: (ViewerTarget) -> Unit, currentId: String? = null) {
     val cards by vm.cards.collectAsStateWithLifecycle()
     val c = DocVaultTheme.colors
     val snackbar = remember { SnackbarHostState() }
@@ -101,7 +101,7 @@ fun FavouritesScreen(vm: FavouritesViewModel, onOpen: (ViewerTarget) -> Unit) {
                     verticalItemSpacing = DvSpace.stackGap,
                     horizontalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
                 ) {
-                    items(list, key = { it.id }) { card -> DocumentCard(card, actions) }
+                    items(list, key = { it.id }) { card -> DocumentCard(card, actions, selected = card.id == currentId) }
                 }
             }
         }
