@@ -1,5 +1,6 @@
 package app.docvault.ui.library
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,7 +78,7 @@ fun CategoriseSheet(
     var chosen by remember { mutableStateOf(listOfNotNull(suggestedId).toSet() + doc.categoryIds) }
     var keep by remember { mutableStateOf(suggestedTags.map { it.id }.toSet()) }
     val untouched = chosen == (listOfNotNull(suggestedId).toSet() + doc.categoryIds) && keep == suggestedTags.map { it.id }.toSet()
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
+    DvSheet(onDismiss) {
         Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
             Text(
                 doc.suggestion?.categoryName?.let { "File this under $it?" } ?: "Keep these tags?",
@@ -128,7 +128,7 @@ fun MoveToCategorySheet(
 ) {
     val c = DocVaultTheme.colors
     var chosen by remember { mutableStateOf(initial) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
+    DvSheet(onDismiss) {
         Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6)) {
             Text("Move \"$title\" to…", style = DocVaultTheme.type.section, color = c.textPrimary, modifier = Modifier.semantics { heading() })
             Text(

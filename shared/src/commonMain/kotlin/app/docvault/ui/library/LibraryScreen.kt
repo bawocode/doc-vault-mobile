@@ -1,5 +1,9 @@
 package app.docvault.ui.library
 
+import app.docvault.ui.adaptive.CARD_MIN_WIDTH
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,10 +186,13 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                     if (state.loaded && state.cards.isEmpty()) {
                         EmptyLibrary(onAdd = { addSheet = true })
                     } else {
-                        LazyColumn(
-                            Modifier.fillMaxSize(),
+                        // One column on phones; cards reflow into 2–3 columns on tablets and foldables.
+                        LazyVerticalStaggeredGrid(
+                            columns = StaggeredGridCells.Adaptive(CARD_MIN_WIDTH),
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(start = DvSpace.pageInset, end = DvSpace.pageInset, top = DvSpace.s2, bottom = 96.dp),
-                            verticalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
+                            verticalItemSpacing = DvSpace.stackGap,
+                            horizontalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
                         ) {
                             items(state.cards, key = { it.id }) { card ->
                                 DocumentCard(card, actions, selecting = state.selecting, selected = card.id in state.selected, onToggle = vm::toggle, drag = drag)

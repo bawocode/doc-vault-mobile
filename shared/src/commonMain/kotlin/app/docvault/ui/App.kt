@@ -1,5 +1,10 @@
 package app.docvault.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import app.docvault.ui.adaptive.ReadableWidth
+import app.docvault.ui.adaptive.rememberAdaptiveInfo
+import app.docvault.ui.components.AdaptiveNavigationRail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -121,7 +126,7 @@ fun App() {
         val state by auth.state.collectAsStateWithLifecycle()
         val closed by auth.closed.collectAsStateWithLifecycle()
         when (state) {
-            AuthState.SignedOut -> closed?.let { AccountClosedScreen(it, onDone = auth::dismissClosed) } ?: AuthFlow()
+            AuthState.SignedOut -> closed?.let { AccountClosedScreen(it, onDone = auth::dismissClosed) } ?: ReadableWidth { AuthFlow() }
             is AuthState.SignedIn -> LockGate { MainShell() }
         }
     }
@@ -188,18 +193,20 @@ private fun Shell() {
                 it.hasRoute(ResearchRoute::class) || it.hasRoute(SimilarRoute::class) ||
                 it.hasRoute(OfflineQueueRoute::class) || it.hasRoute(DeleteAllRoute::class)
         } == true
+        // Material 3 adaptive navigation: a bottom bar on phones, a rail on tablets, unfolded foldables
+        // and landscape.
+        val rail = !rememberAdaptiveInfo().compact
+        val goToTab: (Int) -> Unit = { index ->
+            nav.navigate(tabs[index].second) {
+                // Standard tab behaviour: one copy per tab, state restored on return.
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
         Scaffold(
             containerColor = DocVaultTheme.colors.bgCanvas,
-            bottomBar = {
-                if (!fullScreen) AdaptiveNavigationBar(tabs.map { it.first }, selected) { index ->
-                    nav.navigate(tabs[index].second) {
-                        // Standard tab behaviour: one copy per tab, state restored on return.
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
-            },
+            bottomBar = { if (!fullScreen && !rail) AdaptiveNavigationBar(tabs.map { it.first }, selected, goToTab) },
         ) { padding ->
             // A notification tap opens its document (AppLinks is filled by the platform entry point).
             val linked by app.docvault.data.notify.AppLinks.document.collectAsStateWithLifecycle()
@@ -209,20 +216,22 @@ private fun Shell() {
                     nav.navigate(ViewerRoute(id))
                 }
             }
-            NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.padding(padding)) {
+            Row(Modifier.padding(padding)) {
+            if (!fullScreen && rail) AdaptiveNavigationRail(tabs.map { it.first }, selected, goToTab, Modifier.fillMaxHeight())
+            NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.weight(1f)) {
                 composable<LibraryRoute> {
                     LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = { nav.navigate(it.route()) }, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) })
                 }
                 composable<FavouritesRoute> {
                     app.docvault.ui.favourites.FavouritesScreen(koinViewModel(), onOpen = { nav.navigate(it.route()) })
                 }
-                composable<OfflineQueueRoute> {
+                composable<OfflineQueueRoute> { ReadableWidth {
                     OfflineQueueScreen(koinViewModel(), onBack = { nav.popBackStack() })
-                }
-                composable<SearchRoute> {
+                } }
+                composable<SearchRoute> { ReadableWidth {
                     // The ViewModel lives in this back-stack entry: back from a result restores query + rows (VIEW-4).
                     SearchScreen(koinViewModel<SearchViewModel>(), onOpen = { nav.navigate(it.route()) }, onCancel = { nav.popBackStack() })
-                }
+                } }
                 composable<ViewerRoute> { e ->
                     val target = e.toRoute<ViewerRoute>().target()
                     ViewerScreen(
@@ -236,11 +245,11 @@ private fun Shell() {
                 composable<CategoryRoute> { e ->
                     CategoryScreen(koinViewModel(), CategoryKey(e.toRoute<CategoryRoute>().categoryId), onOpen = { nav.navigate(it.route()) }, onBack = { nav.popBackStack() })
                 }
-                composable<ManageCategoriesRoute> { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) }
-                composable<AskRoute> {
+                composable<ManageCategoriesRoute> { ReadableWidth { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) } }
+                composable<AskRoute> { ReadableWidth {
                     AskHomeScreen(koinViewModel(), onOpenConversation = { nav.navigate(ConversationRoute(it.conversationId, it.question)) }, onSearch = { nav.navigate(SearchRoute) })
-                }
-                composable<ConversationRoute> { e ->
+                } }
+                composable<ConversationRoute> { e -> ReadableWidth {
                     val route = e.toRoute<ConversationRoute>()
                     val library = koinInject<LibraryStore>()
                     val documents by remember { library.feed() }.collectAsStateWithLifecycle(emptyList())
@@ -268,8 +277,8 @@ private fun Shell() {
                             }
                         },
                     )
-                }
-                composable<ResearchRoute> { e ->
+                } }
+                composable<ResearchRoute> { e -> ReadableWidth {
                     val id = e.toRoute<ResearchRoute>().researchId
                     val askApi2 = koinInject<AskApi>()
                     val scope2 = rememberCoroutineScope()
@@ -284,10 +293,10 @@ private fun Shell() {
                             }
                         },
                     )
-                }
-                composable<NotesRoute> {
+                } }
+                composable<NotesRoute> { ReadableWidth {
                     app.docvault.ui.research.NotesScreen(koinViewModel(), onBack = { nav.popBackStack() }, onOpen = { nav.navigate(ResearchRoute(it)) })
-                }
+                } }
                 composable<SimilarRoute> { e ->
                     val route = e.toRoute<SimilarRoute>()
                     val library = koinInject<LibraryStore>()
@@ -299,17 +308,17 @@ private fun Shell() {
                         route.title, cards, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it.route()) },
                     )
                 }
-                composable<ProfileRoute> {
+                composable<ProfileRoute> { ReadableWidth {
                     ProfileScreen(
                         koinViewModel(),
                         onPrivacy = { nav.navigate(PrivacyRoute) },
                         onNotifications = { nav.navigate(NotificationsRoute) },
                         onSignInMethods = { nav.navigate(SignInMethodsRoute) },
                     )
-                }
-                composable<NotificationsRoute> { app.docvault.ui.profile.NotificationsScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
-                composable<SignInMethodsRoute> { app.docvault.ui.profile.SignInMethodsScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
-                composable<PrivacyRoute> {
+                } }
+                composable<NotificationsRoute> { ReadableWidth { app.docvault.ui.profile.NotificationsScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
+                composable<SignInMethodsRoute> { ReadableWidth { app.docvault.ui.profile.SignInMethodsScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
+                composable<PrivacyRoute> { ReadableWidth {
                     PrivacyScreen(
                         koinViewModel(),
                         onBack = { nav.popBackStack() },
@@ -317,12 +326,13 @@ private fun Shell() {
                         onLinks = { nav.navigate(SharedLinksRoute) },
                         onDeleteAll = { nav.navigate(DeleteAllRoute) },
                     )
-                }
-                composable<ExportRoute> { ExportScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
-                composable<SharedLinksRoute> { SharedLinksScreen(koinViewModel(), onBack = { nav.popBackStack() }) }
-                composable<DeleteAllRoute> {
+                } }
+                composable<ExportRoute> { ReadableWidth { ExportScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
+                composable<SharedLinksRoute> { ReadableWidth { SharedLinksScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
+                composable<DeleteAllRoute> { ReadableWidth {
                     DeleteAllScreen(koinViewModel(), onBack = { nav.popBackStack() }, onExport = { nav.navigate(ExportRoute) })
-                }
+                } }
+            }
             }
         }
     }

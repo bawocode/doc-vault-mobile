@@ -1,6 +1,17 @@
 package app.docvault.ui.viewer
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import app.docvault.ui.adaptive.rememberAdaptiveInfo
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -116,12 +127,23 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
     var tapped by remember { mutableStateOf<HighlightDto?>(null) }
     var noteFor by remember { mutableStateOf<NoteTarget?>(null) }
     var listOpen by remember { mutableStateOf(false) }
+    // Large screens and foldables: Highlights & notes and the Summary live in a collapsible side pane
+    // (Material 3 supporting pane); phones keep the sheets.
+    val adaptive = rememberAdaptiveInfo()
+    val placement = PanelPlacement.of(adaptive)
+    val paneMode = placement != PanelPlacement.Sheet && state is ViewerState.Ready
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var panelTab by rememberSaveable { mutableStateOf(PanelTab.Notes) }
+    var panelHighlightId by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openPanel(tab: PanelTab, highlightId: String? = null) { panelTab = tab; panelHighlightId = highlightId; panelOpen = true }
+    var bodyTop by remember { mutableFloatStateOf(0f) }
     @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var summaryOpen by remember { mutableStateOf(false) }
     var categoriseOpen by remember { mutableStateOf(false) }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(autoCategorise) { if (autoCategorise) { categoriseOpen = true; vm.categoriseShown() } }
     val c = DocVaultTheme.colors
+    val density = LocalDensity.current
     Column(Modifier.fillMaxSize().background(c.bgCanvas)) {
         val doc = when (val s = state) {
             is ViewerState.Loading -> s.doc
@@ -134,33 +156,92 @@ fun ViewerScreen(vm: ViewerViewModel, onBack: () -> Unit, onSimilar: ((documentI
         ViewerHeader(
             liveDoc ?: doc, findAvailable = ready?.layout != null, onBack = onBack, onFind = vm::openFind,
             onFavourite = { vm.toggleFavourite(); Unit }.takeIf { liveDoc != null },
-            highlightCount = highlights.size, onHighlights = { listOpen = true }.takeIf { ready?.layout != null },
+            highlightCount = highlights.size,
+            onHighlights = {
+                if (!paneMode) listOpen = true
+                else if (panelOpen && panelTab == PanelTab.Notes) panelOpen = false
+                else openPanel(PanelTab.Notes)
+            }.takeIf { ready?.layout != null },
+            panelOpen = paneMode && panelOpen,
         )
         if (find.open) FindBar(find, vm::findQuery, vm::previousMatch, vm::nextMatch, vm::closeFind)
         else if (vm.target.origin != ViewerTarget.Origin.Library) OriginBar(vm.target, onBack)
-        Box(Modifier.weight(1f)) {
-            when (val s = state) {
-                is ViewerState.Loading -> LoadingState(s)
-                is ViewerState.Ready -> Pages(
-                    s, vm.target, find, jumpTo, onSummary = { summaryOpen = true }.takeIf { liveDoc != null },
-                    userHighlights = highlights, selection = selection, onSelect = vm::select, onHighlightTap = { tapped = it },
-                    zoom = zoom, onZoomBy = vm::zoomBy, onZoomStep = vm::zoomStep,
-                    selectionBar = {
-                        SelectionBar(
-                            lastColor,
-                            onColor = { vm.highlightSelection(it) },
-                            onNote = { vm.selectedText()?.let { t -> noteFor = NoteTarget.New(t) } },
-                            onCopy = { vm.selectedText()?.let { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) }; vm.select(null) },
-                            onCancel = { vm.select(null) },
+        val pages: @Composable () -> Unit = {
+                when (val s = state) {
+                    is ViewerState.Loading -> LoadingState(s)
+                    is ViewerState.Ready -> Pages(
+                        s, vm.target, find, jumpTo, onSummary = { if (paneMode) openPanel(PanelTab.Summary) else summaryOpen = true }.takeIf { liveDoc != null },
+                        userHighlights = highlights, selection = selection, onSelect = vm::select, onHighlightTap = { if (paneMode) openPanel(PanelTab.Notes, it.id) else tapped = it },
+                        zoom = zoom, onZoomBy = vm::zoomBy, onZoomStep = vm::zoomStep,
+                        selectionBar = {
+                            SelectionBar(
+                                lastColor,
+                                onColor = { vm.highlightSelection(it) },
+                                onNote = { vm.selectedText()?.let { t -> noteFor = NoteTarget.New(t) } },
+                                onCopy = { vm.selectedText()?.let { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) }; vm.select(null) },
+                                onCancel = { vm.select(null) },
+                            )
+                        },
+                    )
+                    is ViewerState.NotOnPhone -> NotOnPhoneState(s.doc, onRetry = { vm.retry() })
+                    is ViewerState.Unsupported -> UnsupportedState(s.doc)
+                    is ViewerState.Failed -> Message(
+                        "Couldn't open this document",
+                        if (s.code == "DOCUMENT_NOT_FOUND") "It may have been deleted." else "Check your connection and try again.",
+                    ) { DvButton("Try again", { vm.retry() }, fullWidth = false) }
+                }
+        }
+        val pane: @Composable (Modifier) -> Unit = { m ->
+            ViewerPanel(panelTab, onTab = { panelTab = it; panelHighlightId = null }, onCollapse = { panelOpen = false }, modifier = m) {
+                when (panelTab) {
+                    PanelTab.Notes -> {
+                        val sel = highlights.firstOrNull { it.id == panelHighlightId }
+                        NotesPanelContent(
+                            highlights, sel,
+                            onOpen = { jumpTo = it.page; panelHighlightId = it.id },
+                            onBackToList = { panelHighlightId = null },
+                            onColor = { c2 -> sel?.let { vm.recolor(it, c2) } },
+                            onEditNote = { sel?.let { noteFor = NoteTarget.Existing(it) } },
+                            onDelete = { sel?.let { vm.deleteHighlight(it) }; panelHighlightId = null },
                         )
-                    },
-                )
-                is ViewerState.NotOnPhone -> NotOnPhoneState(s.doc, onRetry = { vm.retry() })
-                is ViewerState.Unsupported -> UnsupportedState(s.doc)
-                is ViewerState.Failed -> Message(
-                    "Couldn't open this document",
-                    if (s.code == "DOCUMENT_NOT_FOUND") "It may have been deleted." else "Check your connection and try again.",
-                ) { DvButton("Try again", { vm.retry() }, fullWidth = false) }
+                    }
+                    PanelTab.Summary -> liveDoc?.let { d ->
+                        SummarySheet(
+                            d, onOpenPage = { jumpTo = it }, onSave = vm::edit, onAddTag = vm::addTag, onRemoveTag = vm::removeTag,
+                            onDismiss = { panelOpen = false },
+                            onSimilar = onSimilar?.let { open -> { open(d.id, d.title) } },
+                            inPanel = true,
+                        )
+                    }
+                }
+            }
+        }
+        val showPane = paneMode && panelOpen
+        Box(Modifier.weight(1f).onGloballyPositioned { bodyTop = with(density) { it.positionInWindow().y.toDp().value } }) {
+            when (val p = if (paneMode) placement else PanelPlacement.Sheet) {
+                PanelPlacement.Sheet -> pages()
+                is PanelPlacement.Side -> Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { pages() }
+                    AnimatedVisibility(
+                        showPane,
+                        enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+                        exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+                    ) { pane(Modifier.width(p.widthDp.dp).fillMaxHeight()) }
+                }
+                // Book posture: never put content across the fold; the pane takes the far half.
+                is PanelPlacement.BesideFold -> Row(Modifier.fillMaxSize()) {
+                    Box(if (showPane) Modifier.width(p.pagesWidthDp.dp).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) { pages() }
+                    if (showPane) {
+                        Spacer(Modifier.weight(1f))
+                        pane(Modifier.width(p.panelWidthDp.dp).fillMaxHeight())
+                    }
+                }
+                // Tabletop: the pages above the fold, the pane on the lower half.
+                is PanelPlacement.BelowFold -> Column(Modifier.fillMaxSize()) {
+                    val above = (p.pagesHeightDp - bodyTop).coerceAtLeast(160f)
+                    Box(if (showPane) Modifier.fillMaxWidth().height(above.dp) else Modifier.fillMaxWidth().weight(1f)) { pages() }
+                    if (showPane) pane(Modifier.fillMaxWidth().weight(1f).padding(top = ((adaptive.fold?.let { it.endDp - it.startDp } ?: 0f)).dp))
+                }
             }
         }
     }
@@ -210,6 +291,8 @@ private fun ViewerHeader(
     onFavourite: (() -> Unit)? = null,
     highlightCount: Int = 0,
     onHighlights: (() -> Unit)? = null,
+    /** The side pane is showing Highlights & notes (large screens): the button reads as a toggle. */
+    panelOpen: Boolean = false,
 ) {
     val c = DocVaultTheme.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1, vertical = DvSpace.s2), verticalAlignment = Alignment.CenterVertically) {
@@ -234,7 +317,11 @@ private fun ViewerHeader(
         onHighlights?.let { open ->
             IconButton(onClick = open) {
                 Box {
-                    Icon(DvIcons.Highlights, contentDescription = "Highlights and notes, $highlightCount", tint = c.textPrimary)
+                    Icon(
+                        DvIcons.Highlights,
+                        contentDescription = if (panelOpen) "Hide highlights and notes" else "Highlights and notes, $highlightCount",
+                        tint = if (panelOpen) c.brandPrimary else c.textPrimary,
+                    )
                     if (highlightCount > 0) {
                         Text(
                             "$highlightCount", style = DocVaultTheme.type.meta, color = c.textOnBrand,

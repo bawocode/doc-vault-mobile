@@ -1,5 +1,9 @@
 package app.docvault.ui.favourites
 
+import app.docvault.ui.adaptive.CARD_MIN_WIDTH
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,8 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
@@ -92,10 +94,12 @@ fun FavouritesScreen(vm: FavouritesViewModel, onOpen: (ViewerTarget) -> Unit) {
             when {
                 list == null -> Unit
                 list.isEmpty() -> EmptyFavourites()
-                else -> LazyColumn(
-                    Modifier.fillMaxSize(),
+                else -> LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Adaptive(CARD_MIN_WIDTH),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = DvSpace.pageInset, end = DvSpace.pageInset, top = DvSpace.s2, bottom = DvSpace.s7),
-                    verticalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
+                    verticalItemSpacing = DvSpace.stackGap,
+                    horizontalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
                 ) {
                     items(list, key = { it.id }) { card -> DocumentCard(card, actions) }
                 }

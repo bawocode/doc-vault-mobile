@@ -1,5 +1,6 @@
 package app.docvault.ui.viewer
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,10 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -144,19 +143,18 @@ fun NoteDialog(title: String, initial: String?, onSave: (String) -> Unit, onDism
     )
 }
 
-/** Tapping a highlight: change its colour, add or edit its note, or remove it. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A highlight's title, page, note, colour and actions (in a sheet on phones, in the side panel on large screens). */
 @Composable
-fun HighlightSheet(
+fun HighlightDetail(
     h: HighlightDto,
     onColor: (HighlightColor) -> Unit,
     onEditNote: () -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit,
+    horizontalPadding: androidx.compose.ui.unit.Dp = DvSpace.pageInset,
 ) {
     val c = DocVaultTheme.colors
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
-        Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6)) {
+    run {
+        Column(Modifier.padding(horizontal = horizontalPadding).padding(bottom = DvSpace.s6)) {
             Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.padding(top = 4.dp).width(4.dp).heightIn(min = 40.dp).background(HighlightColor.of(h.color).fill(), RoundedCornerShape(2.dp)))
                 Column(Modifier.padding(start = DvSpace.s3)) {
@@ -177,14 +175,18 @@ fun HighlightSheet(
     }
 }
 
-/** Every highlight and note in the document, in reading order; tap to go to its page. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Tapping a highlight on a phone: its details in a sheet. */
 @Composable
-fun HighlightsListSheet(items: List<HighlightDto>, onOpen: (HighlightDto) -> Unit, onDismiss: () -> Unit) {
+fun HighlightSheet(h: HighlightDto, onColor: (HighlightColor) -> Unit, onEditNote: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    DvSheet(onDismiss) { HighlightDetail(h, onColor, onEditNote, onDelete) }
+}
+
+/** Every highlight and note in the document, in reading order; tap one to go to its page. */
+@Composable
+fun HighlightsList(items: List<HighlightDto>, onOpen: (HighlightDto) -> Unit, selectedId: String? = null, inset: androidx.compose.ui.unit.Dp = DvSpace.pageInset, modifier: Modifier = Modifier) {
     val c = DocVaultTheme.colors
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
-        Column(Modifier.padding(horizontal = DvSpace.pageInset)) {
-            Text("Highlights & notes", style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+    Column(modifier) {
+        Column(Modifier.padding(horizontal = inset)) {
             val notes = items.count { it.note != null }
             Text(
                 if (items.isEmpty()) "Press and hold on text to highlight it. Add a note to remember why."
@@ -192,11 +194,15 @@ fun HighlightsListSheet(items: List<HighlightDto>, onOpen: (HighlightDto) -> Uni
                 style = DocVaultTheme.type.meta, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s1, bottom = DvSpace.s3),
             )
         }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(DvSpace.s2)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(DvSpace.s1)) {
             items(items, key = { it.id }) { h ->
+                val on = h.id == selectedId
                 Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Go to page ${h.page}") { onOpen(h) }
-                        .padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2),
+                    Modifier.fillMaxWidth()
+                        .background(if (on) c.brandTint else Color.Transparent)
+                        .clickable(role = Role.Button, onClickLabel = "Go to page ${h.page}") { onOpen(h) }
+                        .semantics { selected = on }
+                        .padding(horizontal = inset, vertical = DvSpace.s2),
                 ) {
                     Box(Modifier.padding(top = 3.dp).width(4.dp).heightIn(min = 36.dp).background(HighlightColor.of(h.color).fill(), RoundedCornerShape(2.dp)))
                     Column(Modifier.padding(start = DvSpace.s3).weight(1f)) {
@@ -208,5 +214,17 @@ fun HighlightsListSheet(items: List<HighlightDto>, onOpen: (HighlightDto) -> Uni
             }
             item { Spacer(Modifier.size(DvSpace.s6)) }
         }
+    }
+}
+
+/** The list in a sheet (phones). */
+@Composable
+fun HighlightsListSheet(items: List<HighlightDto>, onOpen: (HighlightDto) -> Unit, onDismiss: () -> Unit) {
+    DvSheet(onDismiss) {
+        Text(
+            "Highlights & notes", style = DocVaultTheme.type.title1, color = DocVaultTheme.colors.textPrimary,
+            modifier = Modifier.padding(horizontal = DvSpace.pageInset).semantics { heading() },
+        )
+        HighlightsList(items, onOpen, modifier = Modifier.heightIn(max = 560.dp))
     }
 }

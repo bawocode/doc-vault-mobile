@@ -1,5 +1,6 @@
 package app.docvault.ui.ask
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -207,7 +207,7 @@ private fun NotFoundCard(answer: AnswerState, scopeName: String, onSearchAll: ((
 fun PassagesSheet(answer: AnswerState, documentTitles: Map<String, String>, onOpen: (ViewerTarget) -> Unit, onDismiss: () -> Unit) {
     val c = DocVaultTheme.colors
     val byDoc = answer.retrieved.groupBy { it.documentId }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
+    DvSheet(onDismiss) {
         LazyColumn(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
             item {
                 Text(

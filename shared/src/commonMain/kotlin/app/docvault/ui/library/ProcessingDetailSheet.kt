@@ -1,5 +1,6 @@
 package app.docvault.ui.library
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +32,7 @@ import app.docvault.ui.theme.DvSpace
 fun ProcessingDetailSheet(card: CardModel.Processing, load: suspend (String) -> DocumentDetailDto?, onDismiss: () -> Unit) {
     val c = DocVaultTheme.colors
     val detail by produceState<DocumentDetailDto?>(null, card) { value = load(card.id) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
+    DvSheet(onDismiss) {
         Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6)) {
             Text(card.title, style = DocVaultTheme.type.section, color = c.textPrimary, modifier = Modifier.semantics { heading() })
             Text(card.meta, style = DocVaultTheme.type.meta, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s1))

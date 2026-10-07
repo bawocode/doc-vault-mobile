@@ -1,5 +1,6 @@
 package app.docvault.ui.viewer
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +54,8 @@ fun SummarySheet(
     onRemoveTag: (String) -> Unit,
     onDismiss: () -> Unit,
     onSimilar: (() -> Unit)? = null,
+    /** Shown in the viewer's side panel (large screens) instead of a sheet. */
+    inPanel: Boolean = false,
 ) {
     val c = DocVaultTheme.colors
     var editing by remember { mutableStateOf(false) }
@@ -61,8 +63,8 @@ fun SummarySheet(
     var summary by remember(doc.id) { mutableStateOf(doc.summary.orEmpty()) }
     var points by remember(doc.id) { mutableStateOf(doc.keyPoints.map { it.text }) }
     var newTag by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
-        Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
+    val body = @Composable {
+        Column(Modifier.padding(horizontal = if (inPanel) DvSpace.s4 else DvSpace.pageInset).padding(bottom = DvSpace.s6).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Summary", style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
                 if (!editing) TextButton(onClick = { editing = true }) { Text("Edit", style = DocVaultTheme.type.section) }
@@ -135,4 +137,5 @@ fun SummarySheet(
             }
         }
     }
+    if (inPanel) body() else DvSheet(onDismiss) { body() }
 }

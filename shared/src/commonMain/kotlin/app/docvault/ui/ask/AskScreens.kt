@@ -1,5 +1,6 @@
 package app.docvault.ui.ask
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -240,7 +240,7 @@ fun QuestionBar(value: String, onValue: (String) -> Unit, placeholder: String, e
 @Composable
 private fun PickerSheet(title: String, items: List<Pair<String, String>>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = DocVaultTheme.colors
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
+    DvSheet(onDismiss) {
         LazyColumn(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6)) {
             item { Text(title, style = DocVaultTheme.type.section, color = c.textPrimary, modifier = Modifier.padding(bottom = DvSpace.s2).semantics { heading() }) }
             items(items, key = { it.first }) { (id, label) ->

@@ -1,5 +1,10 @@
 package app.docvault.ui.categories
 
+import app.docvault.ui.adaptive.CARD_MIN_WIDTH
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,13 +97,13 @@ fun CategoriesScreen(vm: CategoriesViewModel, onOpen: (CategoryKey) -> Unit, onE
     CategoryMessages(vm, snackbar)
     Box(Modifier.fillMaxSize().background(c.bgCanvas)) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Adaptive(minSize = 168.dp), // 2 on phones, more on tablets
             contentPadding = PaddingValues(horizontal = DvSpace.pageInset, vertical = DvSpace.s4),
             horizontalArrangement = Arrangement.spacedBy(DvSpace.s3),
             verticalArrangement = Arrangement.spacedBy(DvSpace.s3),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(span = { GridItemSpan(2) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Categories", style = DocVaultTheme.type.display, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
@@ -140,7 +145,7 @@ fun CategoriesScreen(vm: CategoriesViewModel, onOpen: (CategoryKey) -> Unit, onE
                     Text("New category", style = DocVaultTheme.type.section, color = c.brandPrimary, modifier = Modifier.padding(top = DvSpace.s2))
                 }
             }
-            item(span = { GridItemSpan(2) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.fillMaxWidth().background(c.bgSurface, RoundedCornerShape(DvRadius.lg))
                         .border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.lg))
@@ -187,13 +192,15 @@ fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTar
                 Text(docs(inside.size), style = DocVaultTheme.type.meta.tabular(), color = c.textSecondary)
             }
         }
-        LazyColumn(
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(CARD_MIN_WIDTH),
             contentPadding = PaddingValues(horizontal = DvSpace.pageInset, vertical = DvSpace.s2),
-            verticalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
+            verticalItemSpacing = DvSpace.stackGap,
+            horizontalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (cards.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Column(Modifier.padding(vertical = DvSpace.s6)) {
                         Text(if (key.id == null) "Everything is filed" else "Nothing in $title yet", style = DocVaultTheme.type.section, color = c.textPrimary)
                         Text(
@@ -207,7 +214,7 @@ fun CategoryScreen(vm: CategoriesViewModel, key: CategoryKey, onOpen: (ViewerTar
                 DocumentCard(card, CardActions(onOpen = { if (it is CardModel.Ready) onOpen(ViewerTarget(it.id)) }, onMove = { moveOf = it.id }, onShare = { shareOf = it }))
             }
             if (mightBelong.isNotEmpty()) {
-                item { Text("Might belong here", style = DocVaultTheme.type.label, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s4)) }
+                item(span = StaggeredGridItemSpan.FullLine) { Text("Might belong here", style = DocVaultTheme.type.label, color = c.textSecondary, modifier = Modifier.padding(top = DvSpace.s4)) }
                 items(mightBelong, key = { "might-${it.id}" }) { doc ->
                     Row(
                         Modifier.fillMaxWidth().background(c.bgSurface, RoundedCornerShape(DvRadius.md)).border(1.dp, c.borderDefault, RoundedCornerShape(DvRadius.md)).padding(start = DvSpace.s3),

@@ -1,5 +1,6 @@
 package app.docvault.ui.search
 
+import app.docvault.ui.components.DvSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -308,7 +308,7 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 fun FiltersSheet(initial: SearchFilters, categories: List<CategoryDto>, onApply: (SearchFilters) -> Unit, onDismiss: () -> Unit) {
     val c = DocVaultTheme.colors
     var f by remember { mutableStateOf(initial) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bgSurface) {
+    DvSheet(onDismiss) {
         Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Filter results", style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
