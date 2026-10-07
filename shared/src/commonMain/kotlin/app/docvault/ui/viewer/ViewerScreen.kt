@@ -180,7 +180,7 @@ fun ViewerScreen(
                     is ViewerState.Ready -> Pages(
                         s, vm.target, find, jumpTo, onSummary = { if (paneMode) openPanel(PanelTab.Summary) else summaryOpen = true }.takeIf { liveDoc != null },
                         userHighlights = highlights, selection = selection, onSelect = vm::select, onHighlightTap = { if (paneMode) openPanel(PanelTab.Notes, it.id) else tapped = it },
-                        zoom = zoom, onZoomBy = vm::zoomBy, onZoomStep = vm::zoomStep,
+                        zoom = zoom, onZoomBy = vm::zoomBy, onZoomStep = vm::zoomStep, onPageSeen = { vm.pageSeen(it) },
                         selectionBar = {
                             SelectionBar(
                                 lastColor,
@@ -403,18 +403,19 @@ private fun Pages(
     onZoomBy: (Float) -> Unit = {},
     onZoomStep: (Boolean) -> Unit = {},
     selectionBar: @Composable () -> Unit = {},
+    onPageSeen: (Int) -> Unit = {},
 ) {
     val c = DocVaultTheme.colors
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val pageCount = s.pageCount.coerceAtLeast(1)
-    // Open at the target page (VIEW-1); follow the active find match.
-    LaunchedEffect(Unit) { list.scrollToItem((target.page - 1).coerceIn(0, pageCount - 1)) }
+    // Open at the target page (VIEW-1), or where you stopped reading; follow the active find match.
+    LaunchedEffect(Unit) { list.scrollToItem((s.startPage - 1).coerceIn(0, pageCount - 1)) }
     LaunchedEffect(find.current) { find.current?.let { list.animateScrollToItem(it.page - 1) } }
     LaunchedEffect(jumpTo) { jumpTo?.let { list.animateScrollToItem((it - 1).coerceIn(0, pageCount - 1)) } }
-    var sliderValue by remember { mutableFloatStateOf((target.page - 1).toFloat()) }
+    var sliderValue by remember { mutableFloatStateOf((s.startPage - 1).toFloat()) }
     LaunchedEffect(list) {
-        snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { sliderValue = it.toFloat() }
+        snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { sliderValue = it.toFloat(); onPageSeen(it + 1) }
     }
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).pinchToZoom(onZoomBy)) {

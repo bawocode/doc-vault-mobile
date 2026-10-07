@@ -22,6 +22,8 @@ interface HighlightStore {
     suspend fun pendingFor(documentId: String): List<PendingHighlight>
     suspend fun deletePending(p: PendingHighlight)
     suspend fun clear()
+    /** Documents with at least one highlight or note (Library filter "Has notes"). */
+    fun documentsWithHighlights(): Flow<Set<String>>
 }
 
 class SqlHighlightStore(private val db: DocVaultDatabase) : HighlightStore {
@@ -61,6 +63,9 @@ class SqlHighlightStore(private val db: DocVaultDatabase) : HighlightStore {
     override suspend fun deletePending(p: PendingHighlight) {
         q.deleteHighlightPending(p.id, p.updatedAt)
     }
+
+    override fun documentsWithHighlights(): Flow<Set<String>> =
+        q.documentsWithHighlights().asFlow().mapToList(Dispatchers.IO).map { it.toSet() }
 
     override suspend fun clear() {
         q.clearHighlightPending()

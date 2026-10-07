@@ -27,6 +27,7 @@ class HighlightRepository(
     val refused: SharedFlow<String> = _refused.asSharedFlow()
 
     fun forDocument(documentId: String): Flow<List<HighlightDto>> = store.forDocument(documentId)
+    fun documentsWithHighlights(): Flow<Set<String>> = store.documentsWithHighlights()
 
     /** Server copy, keeping this phone's queued changes on top. Offline: the cache stays. */
     suspend fun refresh(documentId: String) {

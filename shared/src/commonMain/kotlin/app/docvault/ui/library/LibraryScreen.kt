@@ -172,6 +172,10 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                 )
                 if (!state.selecting && state.cards.isNotEmpty()) SearchBar(onSearch)
                 if (!state.selecting) app.docvault.ui.research.NotesEntry(onNotes)
+                if (!state.selecting && (state.cards.isNotEmpty() || !state.view.isDefault)) SortAndFilters(state.view, vm::setView)
+                if (!state.selecting && state.view.isDefault && state.recent.isNotEmpty()) {
+                    ContinueReadingRow(state.recent) { r -> onOpen(ViewerTarget(r.id, page = r.page ?: 1)) }
+                }
                 // Offline is a calm mode, not an error (DS-3 / OFF-4).
                 if (state.offline) {
                     DvBanner("You're offline.", LibraryCopy.offlineBanner(state.waitingUploads), BannerTone.Info, Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2))
@@ -194,7 +198,9 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    if (state.loaded && state.cards.isEmpty()) {
+                    if (state.loaded && state.cards.isEmpty() && !state.view.isDefault) {
+                        NoMatches(onClear = { vm.setView(state.view.copy(filters = emptySet())) })
+                    } else if (state.loaded && state.cards.isEmpty()) {
                         EmptyLibrary(onAdd = { addSheet = true })
                     } else {
                         // One column on phones; cards reflow into 2–3 columns on tablets and foldables.

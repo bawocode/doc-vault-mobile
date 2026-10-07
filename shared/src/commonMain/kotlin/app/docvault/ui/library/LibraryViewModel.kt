@@ -12,6 +12,7 @@ import app.docvault.data.search.SearchStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,21 +32,40 @@ data class LibraryState(
     val waitingFor: UploadWait? = null,
     /** Shown for a few seconds after reconnecting with uploads waiting: sending of total. */
     val backOnline: Pair<Int, Int>? = null,
+    val view: LibraryView = LibraryView(),
+    /** "Continue reading": recently opened documents and the page you were on. */
+    val recent: List<RecentItem> = emptyList(),
 )
+
+data class RecentItem(val id: String, val title: String, val fileType: String, val page: Int?)
 
 class LibraryViewModel(
     private val controller: LibraryController,
     private val store: LibraryStore,
     private val search: SearchStore,
+    private val highlights: app.docvault.data.highlights.HighlightRepository,
+    private val settings: app.docvault.data.offline.OfflineStore,
+    private val device: app.docvault.data.device.DeviceStore,
 ) : ViewModel() {
+    val view: StateFlow<LibraryView> = settings.settingFlow(VIEW_KEY).map { LibraryView.decode(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryView())
+
+    fun setView(v: LibraryView) = viewModelScope.launch { settings.putSetting(VIEW_KEY, v.encode()) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val recent = store.feed().mapLatest { docs ->
+        LibraryView.recentlyOpened(docs).map { RecentItem(it.id, it.title, it.fileType, device.readingPosition(it.id)) }
+    }
     private val selection = MutableStateFlow<Set<String>?>(null) // null = not in Select mode
     private val backOnline = MutableStateFlow<Pair<Int, Int>?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val cached = store.feed().mapLatest { search.cachedFiles().mapTo(HashSet()) { it.documentId } }
 
+    private val arranged = combine(store.feed(), view, highlights.documentsWithHighlights()) { docs, v, notes -> v.apply(docs, notes) }
+
     private val cards = combine(
-        combine(store.feed(), store.uploads(), controller.uploads.progress) { d, u, p -> Triple(d, u, p) },
+        combine(arranged, store.uploads(), controller.uploads.progress) { d, u, p -> Triple(d, u, p) },
         controller.progress.progress, store.categories(), cached,
     ) { (docs, uploads, sent), live, categories, cachedIds -> buildCards(docs, uploads, sent, live, categories, cachedIds) }
 
@@ -74,8 +94,8 @@ class LibraryViewModel(
 
     val state: StateFlow<LibraryState> = combine(
         cards, selection, controller.sync.status, controller.network.status,
-        combine(store.uploads(), controller.uploads.progress, backOnline) { u, p, b -> Triple(u, p, b) },
-    ) { cards, sel, sync, network, (uploads, progress, back) ->
+        combine(store.uploads(), controller.uploads.progress, backOnline, view, recent) { u, p, b, v, r -> Extra(u, p, b, v, r) },
+    ) { cards, sel, sync, network, (uploads, progress, back, v, r) ->
         val ids = cards.mapTo(HashSet()) { it.id }
         val waiting = uploads.filter { it.state == UploadState.Queued || it.state == UploadState.Uploading }
         LibraryState(
@@ -92,6 +112,8 @@ class LibraryViewModel(
                 else -> null
             },
             backOnline = back,
+            view = v,
+            recent = r,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
 
@@ -127,5 +149,17 @@ class LibraryViewModel(
     fun addToCategories(ids: Collection<String>, categoryIds: List<String>) {
         stopSelecting()
         viewModelScope.launch { controller.addToCategories(ids, categoryIds) }
+    }
+
+    private data class Extra(
+        val uploads: List<app.docvault.data.documents.PendingUpload>,
+        val progress: Map<String, app.docvault.data.documents.UploadProgress>,
+        val back: Pair<Int, Int>?,
+        val view: LibraryView,
+        val recent: List<RecentItem>,
+    )
+
+    private companion object {
+        const val VIEW_KEY = "library.view"
     }
 }

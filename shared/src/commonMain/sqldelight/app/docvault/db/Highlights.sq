@@ -48,3 +48,6 @@ DELETE FROM highlight_pending WHERE id = ? AND updated_at = ?;
 
 clearHighlightPending:
 DELETE FROM highlight_pending;
+
+documentsWithHighlights:
+SELECT DISTINCT document_id FROM highlight;

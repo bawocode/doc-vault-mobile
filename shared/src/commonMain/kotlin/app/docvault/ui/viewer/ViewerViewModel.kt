@@ -41,7 +41,7 @@ data class ViewerTarget(
 
 sealed interface ViewerState {
     data class Loading(val doc: DocumentDto?, val bytes: Long = 0, val total: Long? = null) : ViewerState
-    data class Ready(val doc: DocumentDto, val renderer: PdfDocumentRenderer, val layout: Layout?, val pageCount: Int) : ViewerState
+    data class Ready(val doc: DocumentDto, val renderer: PdfDocumentRenderer, val layout: Layout?, val pageCount: Int, val startPage: Int = 1) : ViewerState
     data class NotOnPhone(val doc: DocumentDto) : ViewerState
     data class Unsupported(val doc: DocumentDto) : ViewerState
     data class Failed(val doc: DocumentDto?, val code: String) : ViewerState
@@ -58,7 +58,16 @@ class ViewerViewModel(
     private val controller: LibraryController,
     private val prompts: SearchStore,
     private val highlightRepo: HighlightRepository,
+    private val device: app.docvault.data.device.DeviceStore,
 ) : ViewModel() {
+    /** Continue reading: remembers the page you're on (this phone only). */
+    fun pageSeen(page: Int) = viewModelScope.launch {
+        if (page != lastSaved) {
+            lastSaved = page
+            device.putReadingPosition(target.documentId, page, kotlin.time.Clock.System.now().toEpochMilliseconds())
+        }
+    }
+    private var lastSaved = -1
     /** Your highlights and notes in this document, in reading order (offline-first). */
     val highlights: StateFlow<List<HighlightDto>> = highlightRepo.forDocument(target.documentId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -155,7 +164,11 @@ class ViewerViewModel(
                     _autoCategorise.value = true
                 }
                 val renderer = PdfDocumentRenderer(r.viewPath)
-                ViewerState.Ready(doc, renderer, r.layout, renderer.pageCount.takeIf { it > 0 } ?: r.layout?.pages?.size ?: 0)
+                val pages = renderer.pageCount.takeIf { it > 0 } ?: r.layout?.pages?.size ?: 0
+                // Opened plainly (not at a search hit or citation): pick up where you stopped.
+                val plain = target.range == null && target.origin == ViewerTarget.Origin.Library && target.page == 1
+                val start = (if (plain) device.readingPosition(doc.id) ?: 1 else target.page).coerceIn(1, pages.coerceAtLeast(1))
+                ViewerState.Ready(doc, renderer, r.layout, pages, start)
             }
             OpenResult.NotOnPhone -> ViewerState.NotOnPhone(doc)
             is OpenResult.Unsupported -> ViewerState.Unsupported(doc)
