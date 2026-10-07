@@ -36,6 +36,7 @@ class MainActivity : FragmentActivity() {
     private fun handleIntent(intent: Intent?) {
         // A tapped notification carries its routing data as extras (FCM `data`, Stage 9).
         intent?.getStringExtra("documentId")?.let { AppLinks.openDocument(it) }
+        if (intent?.getStringExtra("importReview") != null) AppLinks.openImportReview()
         handleShare(intent)
     }
 

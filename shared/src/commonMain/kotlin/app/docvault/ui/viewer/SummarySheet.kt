@@ -113,6 +113,7 @@ fun SummarySheet(
                     }
                 }
             }
+            if (!editing) DateRemindersSection(doc)
             Text("Tags", style = DocVaultTheme.type.label, color = c.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(DvSpace.s2), verticalArrangement = Arrangement.spacedBy(DvSpace.s2)) {
                 doc.tags.forEach { t ->

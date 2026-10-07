@@ -12,4 +12,6 @@ fun androidPlatformModule(context: Context) = module {
     single<NetworkMonitor> { AndroidNetworkMonitor(context.applicationContext) }
     single<PushTokens> { FirebasePushTokens(context.applicationContext) }
     single<app.docvault.data.offline.BackgroundUploader> { WorkManagerUploader(context.applicationContext) }
+    single<FolderScanner> { AndroidFolderScanner(context.applicationContext) }
+    single<app.docvault.data.device.DeviceScheduler> { AndroidDeviceScheduler(context.applicationContext) }
 }

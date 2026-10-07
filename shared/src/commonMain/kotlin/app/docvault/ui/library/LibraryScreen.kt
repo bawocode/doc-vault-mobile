@@ -80,6 +80,16 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
     val pickState by picker.state.collectAsStateWithLifecycle()
     val categories by picker.categories.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val importer = koinViewModel<ImportViewModel>()
+    val importState by importer.state.collectAsStateWithLifecycle()
+    val folders by importer.folders.collectAsStateWithLifecycle()
+    val pickFolder = app.docvault.platform.rememberFolderPicker { f -> f?.let(importer::addFolder) }
+    // "New documents found" notification tapped: look again and show the list.
+    val reviewLink by app.docvault.data.notify.AppLinks.importReview.collectAsStateWithLifecycle()
+    LaunchedEffect(reviewLink) { if (reviewLink) { app.docvault.data.notify.AppLinks.importReviewShown(); importer.scan() } }
+    LaunchedEffect(importState.nothingNew) {
+        if (importState.nothingNew) { snackbar.showSnackbar("No new documents in your folders"); importer.messageShown() }
+    }
     val scope = rememberCoroutineScope()
 
     var addSheet by remember { mutableStateOf(false) }
@@ -175,6 +185,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                     isRefreshing = refreshing,
                     onRefresh = {
                         refreshing = true
+                        importer.scan(quiet = true) // pull down also looks in your folders
                         scope.launch {
                             runCatching { vm.refresh() }
                             kotlinx.coroutines.delay(600)
@@ -221,6 +232,15 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
             onChooseFiles = { addSheet = false; launchPicker() },
             onPhotos = launchPhotos?.let { launch -> { addSheet = false; launch() } },
             onScan = launchScan?.let { launch -> { addSheet = false; launch() } },
+            onFindOnPhone = pickFolder?.let { choose -> { addSheet = false; if (folders.isEmpty()) choose() else importer.scan() } },
+            folderCount = folders.size,
+        )
+    }
+    importState.found?.let { files ->
+        ImportReviewSheet(
+            files, importState.unreachable,
+            onAdd = { picked -> scope.launch { picker.add(importer.accept(picked)) } },
+            onLater = importer::later,
         )
     }
     if (pickState.items.isNotEmpty()) {

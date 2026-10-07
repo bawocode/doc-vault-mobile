@@ -12,3 +12,10 @@ actual fun formatShortDate(isoInstant: String): String = runCatching {
     val date = Instant.parse(isoInstant).atZone(ZoneId.systemDefault()).toLocalDate()
     if (date == LocalDate.now()) "Today" else date.format(shortDate)
 }.getOrDefault(isoInstant)
+
+actual fun localDateTimeMillis(date: Ymd, hour: Int): Long =
+    LocalDate.of(date.year, date.month, date.day).atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+actual fun todayLocal(): Ymd = LocalDate.now().let { Ymd(it.year, it.monthValue, it.dayOfMonth) }
+
+actual fun formatYmd(date: Ymd): String = LocalDate.of(date.year, date.month, date.day).format(shortDate)

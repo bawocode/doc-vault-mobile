@@ -18,3 +18,23 @@ actual fun formatShortDate(isoInstant: String): String {
 }
 
 @Suppress("unused") private fun now() = NSDate()
+
+private fun nsDate(date: Ymd, hour: Int): NSDate? {
+    val parts = platform.Foundation.NSDateComponents().apply {
+        year = date.year.toLong(); month = date.month.toLong(); day = date.day.toLong(); this.hour = hour.toLong()
+    }
+    return NSCalendar.currentCalendar.dateFromComponents(parts)
+}
+
+actual fun localDateTimeMillis(date: Ymd, hour: Int): Long =
+    ((nsDate(date, hour)?.timeIntervalSince1970 ?: 0.0) * 1000).toLong()
+
+actual fun todayLocal(): Ymd {
+    val cal = NSCalendar.currentCalendar
+    val now = NSDate()
+    val units = platform.Foundation.NSCalendarUnitYear or platform.Foundation.NSCalendarUnitMonth or platform.Foundation.NSCalendarUnitDay
+    val c = cal.components(units, now)
+    return Ymd(c.year.toInt(), c.month.toInt(), c.day.toInt())
+}
+
+actual fun formatYmd(date: Ymd): String = nsDate(date, 12)?.let { shortDate.stringFromDate(it) } ?: "${date.day}/${date.month}/${date.year}"

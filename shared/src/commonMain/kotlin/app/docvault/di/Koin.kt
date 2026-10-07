@@ -1,5 +1,7 @@
 package app.docvault.di
 
+import app.docvault.ui.library.ImportViewModel
+import app.docvault.ui.viewer.RemindersViewModel
 import app.docvault.ui.favourites.FavouritesViewModel
 import app.docvault.data.auth.AuthApi
 import app.docvault.data.auth.AuthRepository
@@ -81,11 +83,21 @@ data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersio
 fun appModule(config: AppConfig) = module {
     single { config }
     single { createDatabase(get()) }
-    single<LocalData> { SqlLocalData(get()) { get<LibraryController>().wipe() } }
+    single<LocalData> {
+        SqlLocalData(get()) {
+            get<LibraryController>().wipe()
+            get<app.docvault.data.device.DeviceImporter>().wipe(get<app.docvault.data.device.Reminders>())
+        }
+    }
     single<LibraryStore> { SqlLibraryStore(get()) }
     // App-lifetime scope for settings flows (not tied to a screen).
     single(named("app")) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single<OfflineStore> { SqlOfflineStore(get()) }
+    single<app.docvault.data.device.DeviceStore> { app.docvault.data.device.SqlDeviceStore(get()) }
+    single { app.docvault.data.device.DeviceImporter(get(), get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() }) }
+    single {
+        app.docvault.data.device.Reminders(get(), get(), now = { Clock.System.now().toEpochMilliseconds() }, newId = { kotlin.uuid.Uuid.random().toString() })
+    }
     single { UploadSettings(get(), get(named("app"))) }
     single { Outbox(get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SessionStore(get()) }
@@ -148,6 +160,8 @@ fun appModule(config: AppConfig) = module {
     viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get(), get()) }
     viewModelOf(::CategoriesViewModel)
     viewModelOf(::FavouritesViewModel)
+    viewModelOf(::ImportViewModel)
+    viewModelOf(::RemindersViewModel)
     viewModelOf(::ProfileViewModel)
     viewModelOf(::PrivacyViewModel)
     viewModelOf(::ExportViewModel)

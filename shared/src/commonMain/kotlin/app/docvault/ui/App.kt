@@ -91,6 +91,8 @@ import kotlinx.coroutines.launch
 @Serializable data class SimilarRoute(val documentId: String, val title: String)
 @Serializable data object SignInMethodsRoute
 @Serializable data object FavouritesRoute
+@Serializable data object FoldersRoute
+@Serializable data object RemindersRoute
 /** A conversation; `question` is asked on arrival when the conversation is new. */
 @Serializable data class ConversationRoute(val conversationId: String, val question: String? = null)
 /** Viewer target as nav arguments; `start`/`end` < 0 = no highlight. */
@@ -186,7 +188,7 @@ private fun Shell() {
         // A category's page and the manage screen belong to the Categories tab.
         val selected = if (dest?.hasRoute(CategoryRoute::class) == true || dest?.hasRoute(ManageCategoriesRoute::class) == true) 2
         else if (dest?.hasRoute(ConversationRoute::class) == true) 3
-        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class, NotificationsRoute::class, SignInMethodsRoute::class).any { d.hasRoute(it) } } == true) 4
+        else if (dest?.let { d -> listOf(PrivacyRoute::class, ExportRoute::class, SharedLinksRoute::class, NotificationsRoute::class, SignInMethodsRoute::class, FoldersRoute::class, RemindersRoute::class).any { d.hasRoute(it) } } == true) 4
         else tabs.indexOfFirst { (_, route) -> dest?.hasRoute(route::class) == true }.coerceAtLeast(0)
         // Search and the viewer are full-screen tasks: no tab bar (SCR-p13, p22).
         val fullScreen = entry?.destination?.let {
@@ -318,8 +320,12 @@ private fun Shell() {
                         onPrivacy = { nav.navigate(PrivacyRoute) },
                         onNotifications = { nav.navigate(NotificationsRoute) },
                         onSignInMethods = { nav.navigate(SignInMethodsRoute) },
+                        onFolders = { nav.navigate(FoldersRoute) },
+                        onReminders = { nav.navigate(RemindersRoute) },
                     )
                 } }
+                composable<FoldersRoute> { ReadableWidth { app.docvault.ui.library.WatchedFoldersScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
+                composable<RemindersRoute> { ReadableWidth { app.docvault.ui.viewer.RemindersScreen(koinViewModel(), onBack = { nav.popBackStack() }, onOpen = { nav.navigate(ViewerRoute(it)) }) } }
                 composable<NotificationsRoute> { ReadableWidth { app.docvault.ui.profile.NotificationsScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
                 composable<SignInMethodsRoute> { ReadableWidth { app.docvault.ui.profile.SignInMethodsScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
                 composable<PrivacyRoute> { ReadableWidth {

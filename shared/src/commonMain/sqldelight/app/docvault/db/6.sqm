@@ -1,0 +1,29 @@
+-- v6 → v7: watched folders, offered device files, reminders, reading positions. Mirrors Device.sq.
+CREATE TABLE watched_folder (
+  uri TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  added_at INTEGER NOT NULL
+);
+
+CREATE TABLE device_file (
+  uri TEXT NOT NULL PRIMARY KEY,
+  state TEXT NOT NULL,
+  seen_at INTEGER NOT NULL
+);
+
+CREATE TABLE reminder (
+  id TEXT NOT NULL PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  due_at INTEGER NOT NULL,
+  notify_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX reminder_due ON reminder(due_at);
+
+CREATE TABLE reading_position (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  page INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);

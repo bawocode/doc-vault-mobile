@@ -51,4 +51,10 @@ object AppLinks {
     fun consumed() {
         _document.value = null
     }
+
+    /** "New documents found" notification tapped: open the review list. */
+    private val _importReview = MutableStateFlow(false)
+    val importReview: StateFlow<Boolean> = _importReview.asStateFlow()
+    fun openImportReview() { _importReview.value = true }
+    fun importReviewShown() { _importReview.value = false }
 }

@@ -1,0 +1,73 @@
+-- Device-side features (2026-10-07): folders DocVault looks in for new documents, files it has already
+-- offered, due-date reminders and where you stopped reading. Kept on this phone only.
+CREATE TABLE watched_folder (
+  uri TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  added_at INTEGER NOT NULL
+);
+
+watchedFolders:
+SELECT * FROM watched_folder ORDER BY added_at;
+
+putWatchedFolder:
+INSERT OR REPLACE INTO watched_folder (uri, name, added_at) VALUES (?, ?, ?);
+
+deleteWatchedFolder:
+DELETE FROM watched_folder WHERE uri = ?;
+
+-- A file found in a watched folder that was already offered: 'added' or 'dismissed'.
+CREATE TABLE device_file (
+  uri TEXT NOT NULL PRIMARY KEY,
+  state TEXT NOT NULL,
+  seen_at INTEGER NOT NULL
+);
+
+deviceFileStates:
+SELECT uri FROM device_file;
+
+putDeviceFile:
+INSERT OR REPLACE INTO device_file (uri, state, seen_at) VALUES (?, ?, ?);
+
+-- Reminders for a date in a document ("Gas bill due 2 Nov"): notify_at is when the notification shows.
+CREATE TABLE reminder (
+  id TEXT NOT NULL PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  due_at INTEGER NOT NULL,
+  notify_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX reminder_due ON reminder(due_at);
+
+reminders:
+SELECT * FROM reminder ORDER BY due_at;
+
+remindersFor:
+SELECT * FROM reminder WHERE document_id = ? ORDER BY due_at;
+
+putReminder:
+INSERT OR REPLACE INTO reminder (id, document_id, title, due_at, notify_at, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+deleteReminder:
+DELETE FROM reminder WHERE id = ?;
+
+-- Continue reading: the last page shown for each document.
+CREATE TABLE reading_position (
+  document_id TEXT NOT NULL PRIMARY KEY,
+  page INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+readingPosition:
+SELECT page FROM reading_position WHERE document_id = ?;
+
+putReadingPosition:
+INSERT OR REPLACE INTO reading_position (document_id, page, updated_at) VALUES (?, ?, ?);
+
+clearDevice {
+  DELETE FROM watched_folder;
+  DELETE FROM device_file;
+  DELETE FROM reminder;
+  DELETE FROM reading_position;
+}

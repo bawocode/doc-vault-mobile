@@ -175,7 +175,7 @@ private fun shortDate(iso: String) = runCatching { formatShortDate(iso) }.getOrD
 // ---- Profile (SCR-p38) ------------------------------------------------------------------------
 
 @Composable
-fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit, onNotifications: () -> Unit = {}, onSignInMethods: () -> Unit = {}) {
+fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit, onNotifications: () -> Unit = {}, onSignInMethods: () -> Unit = {}, onFolders: () -> Unit = {}, onReminders: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val deviceAuth = rememberDeviceAuth()
     val scope = rememberCoroutineScope()
@@ -195,6 +195,8 @@ fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit, onNotifications: 
         onClearOffline = vm::clearOffline,
         onNotifications = onNotifications,
         onSignInMethods = onSignInMethods,
+        onFolders = onFolders,
+        onReminders = onReminders,
     ) {
         MobileDataRow()
         DiagnosticsRow()
@@ -212,6 +214,8 @@ fun ProfileContent(
     onClearOffline: () -> Unit,
     onNotifications: () -> Unit = {},
     onSignInMethods: () -> Unit = {},
+    onFolders: () -> Unit = {},
+    onReminders: () -> Unit = {},
     footer: @Composable () -> Unit = {},
 ) {
     val c = DocVaultTheme.colors
@@ -249,6 +253,8 @@ fun ProfileContent(
                 enabled = lockAvailable || state.lockOn,
             )
             SettingRow("Notifications", "Documents ready · Export ready", onClick = onNotifications)
+            SettingRow("Folders DocVault checks", "Find new documents in folders you choose", onClick = onFolders)
+            SettingRow("Reminders", "Due dates you asked to be reminded about", onClick = onReminders)
             SettingRow("Appearance", "Follows system (light / dark)")
             SettingRow(
                 "Offline documents",

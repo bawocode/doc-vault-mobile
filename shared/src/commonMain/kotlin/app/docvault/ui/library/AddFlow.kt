@@ -50,12 +50,13 @@ import app.docvault.ui.theme.tabular
 /** Add sheet (SCR-p18): Files, plus Photos and Scan where the phone offers them (null = hidden). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(onDismiss: () -> Unit, onChooseFiles: () -> Unit, onPhotos: (() -> Unit)? = null, onScan: (() -> Unit)? = null) {
+fun AddSheet(onDismiss: () -> Unit, onChooseFiles: () -> Unit, onPhotos: (() -> Unit)? = null, onScan: (() -> Unit)? = null, onFindOnPhone: (() -> Unit)? = null, folderCount: Int = 0) {
     val c = DocVaultTheme.colors
     DvSheet(onDismiss) {
         Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6)) {
             Text(LibraryCopy.ADD, style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.semantics { heading() })
             Text(LibraryCopy.ADD_BODY, style = DocVaultTheme.type.bodySmall, color = c.textBody, modifier = Modifier.padding(top = DvSpace.s2))
+            onFindOnPhone?.let { FindOnPhoneOption(folderCount, it) }
             AddOption(DvIcons.Folder, LibraryCopy.ADD_FILES, LibraryCopy.ADD_FILES_HINT, onChooseFiles)
             onPhotos?.let { AddOption(DvIcons.Photo, LibraryCopy.ADD_PHOTOS, LibraryCopy.ADD_PHOTOS_HINT, it) }
             onScan?.let { AddOption(DvIcons.Scan, LibraryCopy.ADD_SCAN, LibraryCopy.ADD_SCAN_HINT, it) }
