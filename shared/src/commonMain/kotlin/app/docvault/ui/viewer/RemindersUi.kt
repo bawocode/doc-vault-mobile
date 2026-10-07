@@ -130,7 +130,8 @@ fun DateRemindersSection(doc: DocumentDto) {
 /** "due", "expires", "renewal"… from the words before the date; the reminder reads "Gas Bill · due 2 Nov 2026". */
 internal fun labelOf(context: String): String {
     val words = context.lowercase()
-    return listOf("due", "expires", "expiry", "renewal", "renew", "deadline", "ends", "starts", "payment").firstOrNull { it in words } ?: "date"
+    if (Regex("\\b(due|pay|paid|payable|payment)\\b").containsMatchIn(words)) return "due"
+    return listOf("expires", "expiry", "renewal", "renew", "deadline", "ends", "starts").firstOrNull { it in words } ?: "date"
 }
 
 @Composable

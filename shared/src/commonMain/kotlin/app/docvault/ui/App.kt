@@ -221,6 +221,14 @@ private fun Shell() {
             }
             Row(Modifier.padding(padding)) {
             if (!fullScreen && rail) AdaptiveNavigationRail(tabs.map { it.first }, selected, goToTab, Modifier.fillMaxHeight())
+            // "New documents found" notification: the review list lives in the Library, so go there.
+            val importReview by app.docvault.data.notify.AppLinks.importReview.collectAsStateWithLifecycle()
+            LaunchedEffect(importReview) {
+                if (importReview) nav.navigate(LibraryRoute) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                }
+            }
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.weight(1f)) {
                 composable<LibraryRoute> {
                     DocumentsWithDetail(nav) { open, current ->

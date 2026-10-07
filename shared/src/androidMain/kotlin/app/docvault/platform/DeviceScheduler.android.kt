@@ -34,10 +34,12 @@ class AndroidDeviceScheduler(context: Context) : DeviceScheduler {
 
     override fun scheduleFolderChecks(enabled: Boolean) {
         if (!enabled) return run { work.cancelUniqueWork(FOLDER_CHECK) }
+        // First run after a full period: not while you're reviewing the folder you just added.
         val request = PeriodicWorkRequestBuilder<FolderCheckWorker>(6, TimeUnit.HOURS)
+            .setInitialDelay(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
             .build()
-        work.enqueueUniquePeriodicWork(FOLDER_CHECK, ExistingPeriodicWorkPolicy.KEEP, request)
+        work.enqueueUniquePeriodicWork(FOLDER_CHECK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     override fun scheduleReminder(r: Reminder, body: String) {

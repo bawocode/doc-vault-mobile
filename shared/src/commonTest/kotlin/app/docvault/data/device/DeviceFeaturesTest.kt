@@ -29,6 +29,7 @@ class DeviceFeaturesTest {
         assertEquals("due", labelOf("A £61.10 gas bill is due by 2 November 2026"))
         assertEquals("expires", labelOf("Your passport expires 3 March 2028"))
         assertEquals("date", labelOf("Meeting 4 May 2027"))
+        assertEquals("due", labelOf("2027 requiring GBP 182.40 to be paid by 15 January 2027"))
     }
 
     @Test fun datePickerDaysBecomeCalendarDates() {

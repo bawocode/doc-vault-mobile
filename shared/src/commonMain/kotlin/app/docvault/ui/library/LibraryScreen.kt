@@ -1,5 +1,6 @@
 package app.docvault.ui.library
 
+import app.docvault.platform.fileDropTarget
 import app.docvault.ui.adaptive.CARD_MIN_WIDTH
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -161,7 +162,12 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
     var origin by remember { mutableStateOf(Offset.Zero) }
 
     run {
-        Box(Modifier.fillMaxSize().background(c.bgCanvas).onGloballyPositioned { origin = it.positionInRoot() }) {
+        var dropHover by remember { mutableStateOf(false) }
+        Box(
+            Modifier.fillMaxSize().background(c.bgCanvas).onGloballyPositioned { origin = it.positionInRoot() }
+                // Tablets / split screen: drag files in from another app.
+                .fileDropTarget(onHover = { dropHover = it }) { files -> picker.add(files) },
+        ) {
             Column(Modifier.fillMaxSize()) {
                 Header(
                     state,
@@ -229,6 +235,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
                 ) { Icon(DvIcons.Add, contentDescription = LibraryCopy.ADD) }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = DvSpace.s4))
+            if (dropHover) DropOverlay()
         }
     }
 
@@ -400,3 +407,16 @@ private fun DeleteDialog(targets: List<CardModel>, onCancel: () -> Unit, onConfi
     )
 }
 
+/** Shown while files are dragged over the Library from another app. */
+@Composable
+private fun DropOverlay() {
+    val c = DocVaultTheme.colors
+    Box(
+        Modifier.fillMaxSize().padding(DvSpace.s4)
+            .background(c.brandTint.copy(alpha = 0.92f), RoundedCornerShape(DvRadius.lg))
+            .border(2.dp, c.brandPrimary, RoundedCornerShape(DvRadius.lg)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Drop to add to DocVault", style = DocVaultTheme.type.title1, color = c.brandPressed)
+    }
+}

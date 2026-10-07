@@ -6,6 +6,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSISO8601DateFormatWithFractionalSeconds
 import platform.Foundation.NSISO8601DateFormatWithInternetDateTime
 import platform.Foundation.NSISO8601DateFormatter
+import platform.Foundation.timeIntervalSince1970
 
 private val iso = NSISO8601DateFormatter().apply {
     formatOptions = NSISO8601DateFormatWithInternetDateTime or NSISO8601DateFormatWithFractionalSeconds
