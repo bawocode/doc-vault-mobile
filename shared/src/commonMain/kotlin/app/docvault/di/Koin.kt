@@ -106,7 +106,10 @@ fun appModule(config: AppConfig) = module {
         )
     }
     single {
-        app.docvault.data.device.Reminders(get(), get(), now = { Clock.System.now().toEpochMilliseconds() }, newId = { kotlin.uuid.Uuid.random().toString() })
+        app.docvault.data.device.Reminders(
+            get(), get(), now = { Clock.System.now().toEpochMilliseconds() }, newId = { kotlin.uuid.Uuid.random().toString() },
+            api = get(),
+        )
     }
     single { UploadSettings(get(), get(named("app"))) }
     single { Outbox(get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() }) }
@@ -129,6 +132,8 @@ fun appModule(config: AppConfig) = module {
     single { AskApi(get()) }
     single { PrivacyApi(get()) }
     single { app.docvault.data.highlights.HighlightsApi(get()) }
+    single { app.docvault.data.device.RemindersApi(get()) }
+    single { app.docvault.data.intelligence.IntelligenceApi(get()) }
     single<app.docvault.data.highlights.HighlightStore> { app.docvault.data.highlights.SqlHighlightStore(get()) }
     single {
         app.docvault.data.highlights.HighlightRepository(
@@ -141,7 +146,13 @@ fun appModule(config: AppConfig) = module {
     single { StartResearch(get()) }
     single { DeviceSync(get(), get(), get(), get(), if (currentPlatform == PlatformKind.Ios) "ios" else "android", config.appVersion) }
     single { AppLock(get(), get(named("app")), now = { Clock.System.now().toEpochMilliseconds() }) }
-    single { SyncEngine(get(), get(), afterPage = { page -> get<Outbox>().reapply(page.documents) }) }
+    single {
+        SyncEngine(
+            get(), get(),
+            afterPage = { page -> get<Outbox>().reapply(page.documents) },
+            afterSync = { get<app.docvault.data.device.Reminders>().sync() },
+        )
+    }
     single {
         UploadQueue(
             get(), get(), get(), network = get<NetworkMonitor>().status, wifiOnly = get<UploadSettings>().wifiOnly,

@@ -20,6 +20,8 @@ class SyncEngine(
     private val store: LibraryStore,
     /** After each page: re-applies edits still waiting in the outbox, so a sync never undoes them on screen. */
     private val afterPage: suspend (SyncResponseDto) -> Unit = {},
+    /** After a successful pass: things synced alongside the library (reminders). Failures don't fail the sync. */
+    private val afterSync: suspend () -> Unit = {},
 ) {
     sealed interface Status {
         data object Idle : Status
@@ -48,6 +50,7 @@ class SyncEngine(
         try {
             pull(store.cursor())
             _status.value = Status.Idle
+            runCatching { afterSync() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         } catch (e: ApiException.Http) {
             if (e.status == 410) {
                 Logger.i { "sync cursor expired: full resync" }

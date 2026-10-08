@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": "0192f3a0-2222-7000-8000-00000000b001",
+      "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+      "factId": null,
+      "title": "Tenancy ends · 31 May 2027",
+      "dueDate": "2027-05-31",
+      "leadDays": 30,
+      "notifyAt": "2027-05-01T08:00:00.000Z",
+      "status": "active",
+      "snoozedUntil": null,
+      "updatedAt": "2026-10-08T10:00:00.000Z"
+    }
+  ]
+}

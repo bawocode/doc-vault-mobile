@@ -149,6 +149,8 @@ fun ViewerScreen(
     var summaryOpen by remember { mutableStateOf(false) }
     var categoriseOpen by remember { mutableStateOf(false) }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
+    /** A brief item's source passage, highlighted until another is chosen. */
+    var passage by remember { mutableStateOf<Passage?>(null) }
     LaunchedEffect(autoCategorise) { if (autoCategorise) { categoriseOpen = true; vm.categoriseShown() } }
     val c = DocVaultTheme.colors
     val density = LocalDensity.current
@@ -181,7 +183,7 @@ fun ViewerScreen(
                 when (val s = state) {
                     is ViewerState.Loading -> LoadingState(s)
                     is ViewerState.Ready -> Pages(
-                        s, vm.target, find, jumpTo, onSummary = { if (paneMode) openPanel(PanelTab.Summary) else summaryOpen = true }.takeIf { liveDoc != null },
+                        s, vm.target, find, jumpTo, passage = passage, onSummary = { if (paneMode) openPanel(PanelTab.Summary) else summaryOpen = true }.takeIf { liveDoc != null },
                         userHighlights = highlights, selection = selection, onSelect = vm::select, onHighlightTap = { if (paneMode) openPanel(PanelTab.Notes, it.id) else tapped = it },
                         zoom = zoom, onZoomBy = vm::zoomBy, onZoomStep = vm::zoomStep, onPageSeen = { vm.pageSeen(it) },
                         selectionBar = {
@@ -226,6 +228,7 @@ fun ViewerScreen(
                             onDismiss = { panelOpen = false },
                             onSimilar = onSimilar?.let { open -> { open(d.id, d.title) } },
                             inPanel = true,
+                            onOpenPassage = { passage = it; jumpTo = it.page },
                         )
                     }
                 }
@@ -284,6 +287,7 @@ fun ViewerScreen(
             d, onOpenPage = { jumpTo = it; summaryOpen = false }, onSave = vm::edit, onAddTag = vm::addTag, onRemoveTag = vm::removeTag,
             onDismiss = { summaryOpen = false },
             onSimilar = onSimilar?.let { open -> { summaryOpen = false; open(d.id, d.title) } },
+            onOpenPassage = { passage = it; jumpTo = it.page; summaryOpen = false },
         )
     }
     if (categoriseOpen && d != null && d.suggestion?.state == "pending") {
@@ -401,6 +405,7 @@ private fun Pages(
     target: ViewerTarget,
     find: FindState,
     jumpTo: Int?,
+    passage: Passage? = null,
     onSummary: (() -> Unit)?,
     userHighlights: List<HighlightDto> = emptyList(),
     selection: PageSelection? = null,
@@ -439,6 +444,9 @@ private fun Pages(
                         if (layoutPage != null) {
                             if (target.range != null && target.page == index + 1) {
                                 HighlightResolver.resolve(layoutPage, target.range.first, target.range.last + 1).forEach { add(it to false) }
+                            }
+                            if (passage != null && passage.page == index + 1) {
+                                HighlightResolver.resolve(layoutPage, passage.start, passage.end).forEach { add(it to true) }
                             }
                             find.matches.filter { it.page == index + 1 }.forEach { m ->
                                 HighlightResolver.resolve(layoutPage, m.start, m.end).forEach { add(it to (m == find.current)) }

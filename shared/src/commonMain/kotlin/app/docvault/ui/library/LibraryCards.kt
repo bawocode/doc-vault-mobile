@@ -71,6 +71,8 @@ sealed interface CardModel {
         val reviewPending: Boolean = false,
         /** In the Favourites tab (star on the card). */
         val favourite: Boolean = false,
+        /** The soonest upcoming date in the document: "Expires in 5 months · 18 Mar 2027". */
+        val nextEvent: String? = null,
     ) : CardModel
 }
 
@@ -92,6 +94,7 @@ fun CardModel.spokenSummary(): String = buildString {
             c.category?.let { append(", ").append(it) }
             if (c.favourite) append(", favourite")
             append(", ready")
+            c.nextEvent?.let { append(". ").append(it.replace(" · ", ", ")) }
             if (c.scanned) append(", scanned")
             if (c.fileOnly) append(", kept as a file, not searchable")
             c.summary?.let { append(". Summary: ").append(it.trimEnd('.')) }
@@ -181,6 +184,11 @@ private fun DocumentDto.toCard(categories: Map<String, CategoryDto>, live: Docum
                 suggestedCategory = suggestion?.categoryName,
                 reviewPending = suggestion?.state == "pending",
                 favourite = favouritedAt != null,
+                nextEvent = nextEvent?.let { e ->
+                    app.docvault.platform.Ymd.parse(e.date)?.let { d ->
+                        "${e.label} ${app.docvault.ui.viewer.countdown(app.docvault.platform.todayLocal(), d)} · ${app.docvault.platform.formatYmd(d)}"
+                    }
+                },
             )
         }
     }

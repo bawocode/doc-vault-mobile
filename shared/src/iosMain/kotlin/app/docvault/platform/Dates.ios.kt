@@ -30,9 +30,13 @@ private fun nsDate(date: Ymd, hour: Int): NSDate? {
 actual fun localDateTimeMillis(date: Ymd, hour: Int): Long =
     ((nsDate(date, hour)?.timeIntervalSince1970 ?: 0.0) * 1000).toLong()
 
-actual fun todayLocal(): Ymd {
+actual fun todayLocal(): Ymd = ymdOf(NSDate())
+
+actual fun localDateOf(epochMillis: Long): Ymd =
+    ymdOf(NSDate(timeIntervalSinceReferenceDate = epochMillis / 1000.0 - 978_307_200.0))
+
+private fun ymdOf(now: NSDate): Ymd {
     val cal = NSCalendar.currentCalendar
-    val now = NSDate()
     val units = platform.Foundation.NSCalendarUnitYear or platform.Foundation.NSCalendarUnitMonth or platform.Foundation.NSCalendarUnitDay
     val c = cal.components(units, now)
     return Ymd(c.year.toInt(), c.month.toInt(), c.day.toInt())

@@ -262,6 +262,16 @@ private fun StateArea(card: CardModel, actions: CardActions, enabled: Boolean) {
         is CardModel.Failed -> FailureBox(card.failure, card.id, actions, enabled)
         is CardModel.Ready -> {
             Column(Modifier.clearAndSetSemantics {}) { // all in card.spokenSummary()
+                card.nextEvent?.let {
+                    Text(
+                        it,
+                        style = DocVaultTheme.type.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = c.brandPrimary,
+                        modifier = Modifier.padding(top = DvSpace.s2)
+                            .background(c.brandTint, RoundedCornerShape(DvRadius.sm))
+                            .padding(horizontal = DvSpace.s2, vertical = 2.dp),
+                    )
+                }
                 if (card.scanned) {
                     Text(
                         LibraryCopy.SCANNED,

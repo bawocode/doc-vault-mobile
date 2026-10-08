@@ -19,3 +19,6 @@ actual fun localDateTimeMillis(date: Ymd, hour: Int): Long =
 actual fun todayLocal(): Ymd = LocalDate.now().let { Ymd(it.year, it.monthValue, it.dayOfMonth) }
 
 actual fun formatYmd(date: Ymd): String = LocalDate.of(date.year, date.month, date.day).format(shortDate)
+
+actual fun localDateOf(epochMillis: Long): Ymd =
+    Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate().let { Ymd(it.year, it.monthValue, it.dayOfMonth) }

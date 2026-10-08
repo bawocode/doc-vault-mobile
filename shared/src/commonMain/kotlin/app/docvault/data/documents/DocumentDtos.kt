@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class KeyPointDto(val text: String, val page: Int? = null)
 @Serializable data class DocumentTagDto(val id: String, val name: String, val source: String, val confirmed: Boolean)
 @Serializable data class SuggestionDto(val state: String, val categoryId: String? = null, val categoryName: String? = null)
+/** The document's soonest upcoming date (Document Intelligence), for the library card's teaser. */
+@Serializable data class NextEventDto(val type: String, val label: String, val date: String)
 @Serializable data class UserEditedDto(val title: Boolean = false, val summary: Boolean = false, val keyPoints: Boolean = false)
 
 @Serializable
@@ -42,6 +44,7 @@ data class DocumentDto(
     val lastOpenedAt: String? = null,
     /** Set when marked as a favourite (Favourites tab); null = not a favourite. */
     val favouritedAt: String? = null,
+    val nextEvent: NextEventDto? = null,
 )
 
 @Serializable

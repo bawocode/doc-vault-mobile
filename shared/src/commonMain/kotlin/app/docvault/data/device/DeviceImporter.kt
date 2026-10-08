@@ -52,7 +52,7 @@ class DeviceImporter(
     suspend fun wipe(reminders: Reminders) {
         store.folderList().forEach(scanner::release)
         scheduler.scheduleFolderChecks(false)
-        store.reminderList().forEach { reminders.delete(it) }
+        reminders.unscheduleAll()
         store.clear()
     }
 

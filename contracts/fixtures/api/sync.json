@@ -55,7 +55,8 @@
       "updatedAt": "2026-10-03T09:53:10.000Z",
       "readyAt": "2026-10-03T09:53:10.000Z",
       "lastOpenedAt": null,
-      "favouritedAt": "2026-10-07T09:15:00.000Z"
+      "favouritedAt": "2026-10-07T09:15:00.000Z",
+      "nextEvent": { "type": "end_date", "label": "Tenancy ends", "date": "2027-05-31" }
     },
     {
       "id": "0192a3b4-0000-7000-8000-0000000000d2",
@@ -97,7 +98,8 @@
       "updatedAt": "2026-10-03T09:53:10.000Z",
       "readyAt": null,
       "lastOpenedAt": null,
-      "favouritedAt": null
+      "favouritedAt": null,
+      "nextEvent": null
     }
   ],
   "categories": [

@@ -1,0 +1,75 @@
+{
+  "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+  "status": "done",
+  "docType": "lease",
+  "facts": [
+    {
+      "id": "0192f3a0-2222-7000-8000-00000000f001",
+      "kind": "date_event",
+      "type": "end",
+      "label": "Ends",
+      "valueText": "30 June 2027",
+      "valueDate": "2027-06-30",
+      "valueNum": null,
+      "currency": null,
+      "unit": null,
+      "quote": "The tenancy begins on 1 July 2026 and ends on 30 June 2027.",
+      "page": 1,
+      "charStart": 182,
+      "charEnd": 241,
+      "confidence": 0.95,
+      "needsReview": false,
+      "status": "suggested",
+      "leadDays": [
+        30,
+        7
+      ]
+    },
+    {
+      "id": "0192f3a0-2222-7000-8000-00000000f002",
+      "kind": "amount",
+      "type": "rent",
+      "label": "Rent",
+      "valueText": "£1,250.00 per month",
+      "valueDate": null,
+      "valueNum": 1250,
+      "currency": "GBP",
+      "unit": null,
+      "quote": "The rent is £1,250.00 per month",
+      "page": 1,
+      "charStart": 242,
+      "charEnd": 273,
+      "confidence": 0.95,
+      "needsReview": false,
+      "status": "confirmed",
+      "leadDays": null
+    },
+    {
+      "id": "0192f3a0-2222-7000-8000-00000000f003",
+      "kind": "review_item",
+      "type": "auto_renewal",
+      "label": "Automatic renewal",
+      "valueText": "Renews for a further 12 months unless either party gives notice",
+      "valueDate": null,
+      "valueNum": null,
+      "currency": null,
+      "unit": null,
+      "quote": "this agreement will renew automatically for a further 12 months",
+      "page": 2,
+      "charStart": 120,
+      "charEnd": 184,
+      "confidence": 0.85,
+      "needsReview": false,
+      "status": "suggested",
+      "leadDays": null
+    }
+  ],
+  "entities": [
+    {
+      "id": "0192f3a0-3333-7000-8000-00000000e001",
+      "name": "Brightway Lettings Ltd",
+      "kind": "organisation",
+      "role": "landlord"
+    }
+  ]
+}

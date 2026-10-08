@@ -74,7 +74,7 @@ private val LEAD_TIMES = listOf(0 to "On the day", 1 to "1 day before", 3 to "3 
  * already set, and "Add a reminder…" for any date.
  */
 @Composable
-fun DateRemindersSection(doc: DocumentDto) {
+fun DateRemindersSection(doc: DocumentDto, showFoundDates: Boolean = true) {
     val c = DocVaultTheme.colors
     val reminders = koinInject<Reminders>()
     val scope = rememberCoroutineScope()
@@ -82,11 +82,11 @@ fun DateRemindersSection(doc: DocumentDto) {
     val today = remember { todayLocal() }
     val mentions = remember(doc.title, doc.summary, doc.keyPoints) {
         DateFinder.find(doc.title, doc.summary, *doc.keyPoints.map { it.text }.toTypedArray()).filter { it.date >= today }
-    }
+    }.takeIf { showFoundDates }.orEmpty()
     var asking by remember { mutableStateOf<DateMention?>(null) }
     var picking by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(DvSpace.s2)) {
-        Text("Dates & reminders", style = DocVaultTheme.type.label, color = c.textSecondary)
+        Text(if (showFoundDates) "Dates & reminders" else "Reminders", style = DocVaultTheme.type.label, color = c.textSecondary)
         mentions.forEach { m ->
             val already = set.any { it.title.endsWith(formatYmd(m.date)) }
             Row(
@@ -108,7 +108,7 @@ fun DateRemindersSection(doc: DocumentDto) {
                 IconButton(onClick = { scope.launch { reminders.delete(r) } }) { Icon(DvIcons.Close, contentDescription = "Remove reminder", tint = c.textSecondary) }
             }
         }
-        if (mentions.isEmpty() && set.isEmpty()) {
+        if (showFoundDates && mentions.isEmpty() && set.isEmpty()) {
             Text("No upcoming dates found in this document.", style = DocVaultTheme.type.meta, color = c.textSecondary)
         }
         TextButton(onClick = { picking = true }) { Text("Add a reminder…", style = DocVaultTheme.type.label, color = c.brandPrimary) }
@@ -134,17 +134,32 @@ internal fun labelOf(context: String): String {
     return listOf("expires", "expiry", "renewal", "renew", "deadline", "ends", "starts").firstOrNull { it in words } ?: "date"
 }
 
+/** Lead-time choices for a reminder: the document type's suggestions first (passport: 6 months, 30 days). */
+internal fun leadTimeOptions(suggested: List<Int>?): List<Pair<Int, String>> {
+    if (suggested.isNullOrEmpty()) return LEAD_TIMES
+    val days = (suggested + 0).distinct().sortedDescending()
+    return days.map { it to leadLabel(it) }
+}
+
+internal fun leadLabel(days: Int) = when {
+    days == 0 -> "On the day"
+    days == 1 -> "1 day before"
+    days % 30 == 0 && days >= 60 -> "${days / 30} months before"
+    days % 7 == 0 && days >= 7 -> if (days == 7) "1 week before" else "${days / 7} weeks before"
+    else -> "$days days before"
+}
+
 @Composable
-private fun LeadTimeDialog(date: String, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun LeadTimeDialog(date: String, onPick: (Int) -> Unit, onDismiss: () -> Unit, options: List<Pair<Int, String>> = LEAD_TIMES) {
     val c = DocVaultTheme.colors
-    var choice by remember { mutableIntStateOf(3) }
+    var choice by remember { mutableIntStateOf(options.firstOrNull { it.first == 3 }?.first ?: options.first().first) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.bgSurface,
         title = { Text("Remind me about $date", style = DocVaultTheme.type.section) },
         text = {
             Column {
-                LEAD_TIMES.forEach { (days, label) ->
+                options.forEach { (days, label) ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = DvSize.touchMin).selectable(choice == days, role = Role.RadioButton) { choice = days },
                         verticalAlignment = Alignment.CenterVertically,
@@ -163,7 +178,7 @@ private fun LeadTimeDialog(date: String, onPick: (Int) -> Unit, onDismiss: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickDateDialog(onPicked: (Ymd) -> Unit, onDismiss: () -> Unit) {
+internal fun PickDateDialog(onPicked: (Ymd) -> Unit, onDismiss: () -> Unit) {
     val state = rememberDatePickerState()
     DatePickerDialog(
         onDismissRequest = onDismiss,

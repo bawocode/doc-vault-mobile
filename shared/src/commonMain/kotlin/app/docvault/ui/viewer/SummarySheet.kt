@@ -56,6 +56,8 @@ fun SummarySheet(
     onSimilar: (() -> Unit)? = null,
     /** Shown in the viewer's side panel (large screens) instead of a sheet. */
     inPanel: Boolean = false,
+    /** A brief item's source passage: scroll there and highlight it. */
+    onOpenPassage: (Passage) -> Unit = { onOpenPage(it.page) },
 ) {
     val c = DocVaultTheme.colors
     var editing by remember { mutableStateOf(false) }
@@ -63,6 +65,8 @@ fun SummarySheet(
     var summary by remember(doc.id) { mutableStateOf(doc.summary.orEmpty()) }
     var points by remember(doc.id) { mutableStateOf(doc.keyPoints.map { it.text }) }
     var newTag by remember { mutableStateOf("") }
+    val fetched = rememberIntelligence(doc)
+    var intel by remember(doc.id, fetched) { mutableStateOf(fetched) }
     val body = @Composable {
         Column(Modifier.padding(horizontal = if (inPanel) DvSpace.s4 else DvSpace.pageInset).padding(bottom = DvSpace.s6).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +117,10 @@ fun SummarySheet(
                     }
                 }
             }
-            if (!editing) DateRemindersSection(doc)
+            if (!editing) {
+                BriefSection(doc, intel, onOpenPassage, onChanged = { intel = it })
+                DateRemindersSection(doc, showFoundDates = intel?.facts?.none { it.kind == "date_event" } ?: true)
+            }
             Text("Tags", style = DocVaultTheme.type.label, color = c.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(DvSpace.s2), verticalArrangement = Arrangement.spacedBy(DvSpace.s2)) {
                 doc.tags.forEach { t ->
