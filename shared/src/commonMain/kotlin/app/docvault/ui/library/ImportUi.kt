@@ -95,9 +95,10 @@ class ImportViewModel(private val importer: DeviceImporter) : ViewModel() {
         }
     }
 
-    fun addFolder(folder: WatchedFolder) = viewModelScope.launch {
+    /** [scanNow]: false from the folders screen, which hands over to the Library to scan and review. */
+    fun addFolder(folder: WatchedFolder, scanNow: Boolean = true) = viewModelScope.launch {
         importer.addFolder(folder)
-        scan()
+        if (scanNow) scan()
     }
 
     fun removeFolder(folder: WatchedFolder) = viewModelScope.launch { importer.removeFolder(folder) }
@@ -180,11 +181,13 @@ fun ImportReviewSheet(files: List<DeviceFile>, unreachable: List<WatchedFolder>,
 
 /** Profile › Folders DocVault checks: add or remove folders, background checks on or off. */
 @Composable
-fun WatchedFoldersScreen(vm: ImportViewModel, onBack: () -> Unit) {
+fun WatchedFoldersScreen(vm: ImportViewModel, onBack: () -> Unit, onAdded: () -> Unit = {}) {
     val c = DocVaultTheme.colors
     val folders by vm.folders.collectAsStateWithLifecycle()
     val background by vm.backgroundChecks.collectAsStateWithLifecycle()
-    val pickFolder = rememberFolderPicker { f -> f?.let(vm::addFolder) }
+    val pickFolder = rememberFolderPicker { f -> f?.let { vm.addFolder(it, scanNow = false); onAdded() } }
+    val wholePhone = rememberWholePhoneSetup(vm, scanNow = false, onAdded = onAdded)
+    val hasWholePhone = folders.any { it.uri == app.docvault.platform.WHOLE_PHONE.uri }
     Column(Modifier.fillMaxSize().background(c.bgCanvas)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1, vertical = DvSpace.s2), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(DvIcons.Back, contentDescription = "Back", tint = c.textPrimary) }
@@ -209,9 +212,10 @@ fun WatchedFoldersScreen(vm: ImportViewModel, onBack: () -> Unit) {
                     IconButton(onClick = { vm.removeFolder(f) }) { Icon(DvIcons.Close, contentDescription = "Stop checking ${f.name}", tint = c.textSecondary) }
                 }
             }
+            if (!hasWholePhone) wholePhone?.let { DvButton("Scan the whole phone (includes Downloads)", it) }
             pickFolder?.let { DvButton(if (folders.isEmpty()) "Choose a folder" else "Add another folder", it, variant = ButtonVariant.Secondary) }
             Text(
-                "Android doesn't let apps watch the Downloads folder itself or the whole phone; choose a folder inside it (for example Download › Bills). For a one-off file, use Share › DocVault.",
+                "To include Downloads, scan the whole phone: Android asks you to allow access to all files (you can turn it off in Settings at any time). The folder picker can't open Downloads itself. For a one-off file, use Share › DocVault.",
                 style = DocVaultTheme.type.meta, color = c.textSecondary,
             )
             Row(
@@ -255,5 +259,56 @@ fun FindOnPhoneOption(folderCount: Int, onClick: () -> Unit) {
                 style = DocVaultTheme.type.meta, color = c.textSecondary,
             )
         }
+    }
+}
+
+/** First "Find new documents": scan the whole phone (Downloads included) or one folder. */
+@Composable
+fun ScanSetupSheet(onWholePhone: (() -> Unit)?, onFolder: (() -> Unit)?, onDismiss: () -> Unit) {
+    val c = DocVaultTheme.colors
+    DvSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = DvSpace.pageInset).padding(bottom = DvSpace.s6), verticalArrangement = Arrangement.spacedBy(DvSpace.s3)) {
+            Text("Find documents on this phone", style = DocVaultTheme.type.title1, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+            Text(
+                "DocVault looks for PDF and Word files and shows you what it found. Nothing is uploaded until you choose.",
+                style = DocVaultTheme.type.bodySmall, color = c.textBody,
+            )
+            onWholePhone?.let {
+                SetupOption(
+                    "Scan the whole phone", "Recommended · includes Downloads, where most documents arrive. Android asks you to allow access to all files.",
+                    highlighted = true, onClick = it,
+                )
+            }
+            onFolder?.let { SetupOption("Choose a folder", "Only that folder and its subfolders. Android doesn't allow choosing Downloads itself.", highlighted = false, onClick = it) }
+        }
+    }
+}
+
+@Composable
+private fun SetupOption(title: String, detail: String, highlighted: Boolean, onClick: () -> Unit) {
+    val c = DocVaultTheme.colors
+    Column(
+        Modifier.fillMaxWidth()
+            .background(if (highlighted) c.brandTint else c.bgSurface, RoundedCornerShape(DvRadius.md))
+            .border(1.dp, if (highlighted) c.brandTintBorder else c.borderDefault, RoundedCornerShape(DvRadius.md))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(DvSpace.s4),
+    ) {
+        Text(title, style = DocVaultTheme.type.section, color = c.textPrimary)
+        Text(detail, style = DocVaultTheme.type.meta, color = c.textSecondary, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** Asks for whole-phone access and adds it as a watched "folder" once granted (the grant returns later). */
+@Composable
+fun rememberWholePhoneSetup(vm: ImportViewModel, scanNow: Boolean = true, onAdded: () -> Unit = {}): (() -> Unit)? {
+    val access = app.docvault.platform.rememberWholePhoneAccess()
+    var waiting by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(access.granted, waiting) {
+        if (waiting && access.granted) { waiting = false; vm.addFolder(app.docvault.platform.WHOLE_PHONE, scanNow); onAdded() }
+    }
+    val request = access.request ?: return null
+    return {
+        if (access.granted) { vm.addFolder(app.docvault.platform.WHOLE_PHONE, scanNow); onAdded() } else { waiting = true; request() }
     }
 }

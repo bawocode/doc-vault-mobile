@@ -43,4 +43,12 @@ class DeviceFeaturesTest {
         val files = listOf(f("a", 1), f("b", 3), f("c", 2), f("b", 3))
         assertEquals(listOf("b", "c"), DeviceImporter.newOnly(files, seen = setOf("a")).map { it.uri })
     }
+
+    @Test fun theSameFileThroughTwoSourcesOrAlreadyInTheLibraryIsNotOfferedAgain() {
+        val viaFolder = DeviceFile("content://tree/x/Bill.pdf", "Bill.pdf", 706, "application/pdf", 1_000_500, "Bills")
+        val viaPhone = DeviceFile("file:///sdcard/Bills/Bill.pdf", "Bill.pdf", 706, "application/pdf", 1_000_900, "Bills")
+        assertEquals(1, DeviceImporter.newOnly(listOf(viaFolder, viaPhone), emptySet()).size, "one entry for one file")
+        assertTrue(DeviceImporter.newOnly(listOf(viaPhone), setOf(DeviceImporter.identity(viaFolder))).isEmpty(), "dismissed through the folder")
+        assertTrue(DeviceImporter.newOnly(listOf(viaPhone), emptySet(), setOf(DeviceImporter.libraryKey("bill.pdf", 706))).isEmpty(), "already uploaded")
+    }
 }

@@ -1,5 +1,6 @@
 package app.docvault.di
 
+import kotlinx.coroutines.flow.first
 import app.docvault.ui.library.ImportViewModel
 import app.docvault.ui.viewer.RemindersViewModel
 import app.docvault.ui.favourites.FavouritesViewModel
@@ -94,7 +95,16 @@ fun appModule(config: AppConfig) = module {
     single(named("app")) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single<OfflineStore> { SqlOfflineStore(get()) }
     single<app.docvault.data.device.DeviceStore> { app.docvault.data.device.SqlDeviceStore(get()) }
-    single { app.docvault.data.device.DeviceImporter(get(), get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() }) }
+    single {
+        app.docvault.data.device.DeviceImporter(
+            get(), get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() },
+            inLibrary = {
+                val store = get<LibraryStore>()
+                (store.feed().first().map { app.docvault.data.device.DeviceImporter.libraryKey(it.originalFilename, it.sizeBytes) } +
+                    store.allUploads().map { app.docvault.data.device.DeviceImporter.libraryKey(it.filename, it.sizeBytes) }).toSet()
+            },
+        )
+    }
     single {
         app.docvault.data.device.Reminders(get(), get(), now = { Clock.System.now().toEpochMilliseconds() }, newId = { kotlin.uuid.Uuid.random().toString() })
     }
@@ -132,7 +142,12 @@ fun appModule(config: AppConfig) = module {
     single { DeviceSync(get(), get(), get(), get(), if (currentPlatform == PlatformKind.Ios) "ios" else "android", config.appVersion) }
     single { AppLock(get(), get(named("app")), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SyncEngine(get(), get(), afterPage = { page -> get<Outbox>().reapply(page.documents) }) }
-    single { UploadQueue(get(), get(), get(), network = get<NetworkMonitor>().status, wifiOnly = get<UploadSettings>().wifiOnly) }
+    single {
+        UploadQueue(
+            get(), get(), get(), network = get<NetworkMonitor>().status, wifiOnly = get<UploadSettings>().wifiOnly,
+            keepAsOfflineCopy = { u -> get<DocumentCache>().adoptUpload(u.documentId, u.stagedPath, u.fileType, u.sizeBytes) },
+        )
+    }
     single { ProgressTracker() }
     single { EventsClient(get(), get()) }
     single { Thumbnails(get(), get()) }

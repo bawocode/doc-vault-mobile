@@ -52,8 +52,23 @@ class DocumentCache(
             store.cachedFile(doc.id)?.let { stale -> OpenResult.Ready(stale.viewPath, stale.layoutPath?.let { readLayout(it) }) }
                 ?: OpenResult.NotOnPhone
         } catch (e: ApiException.Http) {
-            OpenResult.Failed(e.code)
+            // Still processing on the server (or its view isn't ready): the copy kept from the upload opens.
+            store.cachedFile(doc.id)?.let { local -> OpenResult.Ready(local.viewPath, local.layoutPath?.let { readLayout(it) }) }
+                ?: OpenResult.Failed(e.code)
         }
+    }
+
+    /**
+     * Right after an upload completes: keep the PDF as the document's offline copy instead of deleting
+     * it, so it opens with no connection while the server reads it. Replaced by the server's view (and
+     * layout, for highlights and find) the first time it's opened online once ready.
+     */
+    suspend fun adoptUpload(documentId: String, stagedPath: String, fileType: String, sizeBytes: Long): Boolean {
+        if (fileType != "pdf") return false
+        val path = files.adoptAsDocumentFile(stagedPath, documentId, "view.pdf") ?: return false
+        val now = clock.now().toEpochMilliseconds()
+        store.saveCachedFile(CachedFile(documentId, path, null, sizeBytes, LOCAL_VERSION, now), now)
+        return true
     }
 
     private suspend fun download(doc: DocumentDto, version: String, now: Long, onProgress: (Long, Long?) -> Unit): OpenResult {
@@ -117,5 +132,7 @@ class DocumentCache(
 
     companion object {
         val RETENTION = 30.days
+        /** sourceVersion of a copy kept from the upload (never equals a server version, so it refreshes). */
+        const val LOCAL_VERSION = "local-upload"
     }
 }

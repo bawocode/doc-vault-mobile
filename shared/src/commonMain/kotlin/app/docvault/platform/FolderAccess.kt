@@ -22,6 +22,19 @@ data class DeviceFile(
 @Composable
 expect fun rememberFolderPicker(onPicked: (WatchedFolder?) -> Unit): (() -> Unit)?
 
+/** The whole phone's shared storage (Download, Documents, …) as one watched "folder". */
+val WHOLE_PHONE = WatchedFolder("docvault:whole-phone", "Whole phone (Download, Documents and more)")
+
+/**
+ * Access to the whole phone's shared storage, needed to find documents in Downloads (the folder picker
+ * can't open it). Android 11+: the "All files access" settings screen; Android 9-10: read access.
+ * `request` is null where it isn't available (iOS); `granted` is re-checked when the app resumes.
+ */
+class WholePhoneAccess(val granted: Boolean, val request: (() -> Unit)?)
+
+@Composable
+expect fun rememberWholePhoneAccess(): WholePhoneAccess
+
 /** Lists PDF and Word files in a watched folder (and its subfolders); reads metadata only. */
 interface FolderScanner {
     suspend fun scan(folder: WatchedFolder): List<DeviceFile>

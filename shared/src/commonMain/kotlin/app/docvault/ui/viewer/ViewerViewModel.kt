@@ -45,6 +45,8 @@ sealed interface ViewerState {
     data class NotOnPhone(val doc: DocumentDto) : ViewerState
     data class Unsupported(val doc: DocumentDto) : ViewerState
     data class Failed(val doc: DocumentDto?, val code: String) : ViewerState
+    /** A Word file added on this phone: it can be shown once the server has converted it. */
+    data class NotUploadedYet(val doc: DocumentDto) : ViewerState
 }
 
 data class FindState(val open: Boolean = false, val query: String = "", val matches: List<FindMatch> = emptyList(), val index: Int = 0) {
@@ -153,7 +155,16 @@ class ViewerViewModel(
     private suspend fun load() {
         val doc = library.document(target.documentId)
         if (doc == null) {
-            _state.value = ViewerState.Failed(null, "DOCUMENT_NOT_FOUND")
+            // Added on this phone but not uploaded yet (offline, or waiting for Wi-Fi): open the staged copy.
+            val pending = library.upload(target.documentId)
+            _state.value = when {
+                pending == null -> ViewerState.Failed(null, "DOCUMENT_NOT_FOUND")
+                pending.fileType == "pdf" -> {
+                    val renderer = PdfDocumentRenderer(pending.stagedPath)
+                    ViewerState.Ready(pending.asLocalDocument(), renderer, null, renderer.pageCount.coerceAtLeast(1), 1)
+                }
+                else -> ViewerState.NotUploadedYet(pending.asLocalDocument())
+            }
             return
         }
         _state.value = ViewerState.Loading(doc)
@@ -192,3 +203,10 @@ class ViewerViewModel(
         (state.value as? ViewerState.Ready)?.renderer?.close()
     }
 }
+
+/** A document added on this phone that the server hasn't received yet, as the viewer shows it. */
+fun app.docvault.data.documents.PendingUpload.asLocalDocument(): DocumentDto = DocumentDto(
+    id = documentId, title = title, titleSource = "filename", originalFilename = filename, fileType = fileType,
+    mimeType = mimeType, sizeBytes = sizeBytes, sha256 = sha256, pageCount = pageCount, status = "uploading", stage = "upload",
+    summaryStatus = "pending", indexStatus = "pending", createdAt = "", updatedAt = "",
+)

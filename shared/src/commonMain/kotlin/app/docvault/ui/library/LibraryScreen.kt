@@ -85,6 +85,8 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
     val importState by importer.state.collectAsStateWithLifecycle()
     val folders by importer.folders.collectAsStateWithLifecycle()
     val pickFolder = app.docvault.platform.rememberFolderPicker { f -> f?.let(importer::addFolder) }
+    val wholePhone = rememberWholePhoneSetup(importer)
+    var scanSetup by remember { mutableStateOf(false) }
     // "New documents found" notification tapped: look again and show the list.
     val reviewLink by app.docvault.data.notify.AppLinks.importReview.collectAsStateWithLifecycle()
     LaunchedEffect(reviewLink) { if (reviewLink) { app.docvault.data.notify.AppLinks.importReviewShown(); importer.scan() } }
@@ -134,6 +136,8 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
             when (card) {
                 is CardModel.Processing -> detailOf = card
                 is CardModel.Ready -> onOpen(ViewerTarget(card.id))
+                // Readable before it's uploaded or processed: the phone's own copy opens (offline too).
+                is CardModel.Uploading -> onOpen(ViewerTarget(card.id))
                 else -> Unit
             }
         },
@@ -245,8 +249,15 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
             onChooseFiles = { addSheet = false; launchPicker() },
             onPhotos = launchPhotos?.let { launch -> { addSheet = false; launch() } },
             onScan = launchScan?.let { launch -> { addSheet = false; launch() } },
-            onFindOnPhone = pickFolder?.let { choose -> { addSheet = false; if (folders.isEmpty()) choose() else importer.scan() } },
+            onFindOnPhone = (pickFolder ?: wholePhone)?.let { { addSheet = false; if (folders.isEmpty()) scanSetup = true else importer.scan() } },
             folderCount = folders.size,
+        )
+    }
+    if (scanSetup) {
+        ScanSetupSheet(
+            onWholePhone = wholePhone?.let { go -> { scanSetup = false; go() } },
+            onFolder = pickFolder?.let { go -> { scanSetup = false; go() } },
+            onDismiss = { scanSetup = false },
         )
     }
     importState.found?.let { files ->
@@ -306,7 +317,7 @@ fun LibraryScreen(onSearch: () -> Unit = {}, onOpen: (ViewerTarget) -> Unit = {}
         MoveToCategorySheet(LibraryCopy.count(ids.size), emptySet(), allCategories, onSave = { vm.addToCategories(ids, it); moveSelected = null }, onDismiss = { moveSelected = null })
     }
     detailOf?.let { card ->
-        ProcessingDetailSheet(card, load = vm::detail, onDismiss = { detailOf = null })
+        ProcessingDetailSheet(card, load = vm::detail, onDismiss = { detailOf = null }, onOpen = { detailOf = null; onOpen(ViewerTarget(card.id)) })
     }
 }
 

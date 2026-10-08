@@ -20,6 +20,8 @@ class DeviceImporter(
     private val settings: OfflineStore,
     private val scheduler: DeviceScheduler,
     private val now: () -> Long,
+    /** Documents already in the library ("filename|size"), so a scan doesn't offer them again. */
+    private val inLibrary: suspend () -> Set<String> = { emptySet() },
 ) {
     fun folders(): Flow<List<WatchedFolder>> = store.folders()
 
@@ -61,14 +63,15 @@ class DeviceImporter(
         val seen = store.seenUris()
         val unreachable = folders.filterNot(scanner::accessible)
         val files = folders.filter(scanner::accessible).flatMap { scanner.scan(it) }
-        return ScanResult(newOnly(files, seen), unreachable)
+        return ScanResult(newOnly(files, seen, inLibrary()), unreachable)
     }
 
     /** The picked files go into the normal Add flow; the rest won't be offered again. */
     suspend fun accept(picked: List<DeviceFile>, offered: List<DeviceFile>): List<PickedFile> {
         val at = now()
-        store.markSeen(picked.map { it.uri }, ADDED, at)
-        store.markSeen(offered.filter { o -> picked.none { it.uri == o.uri } }.map { it.uri }, DISMISSED, at)
+        // Remembered by URI and by identity: the same file can be found through a folder and the whole phone.
+        store.markSeen(picked.flatMap { listOf(it.uri, identity(it)) }, ADDED, at)
+        store.markSeen(offered.filter { o -> picked.none { it.uri == o.uri } }.flatMap { listOf(it.uri, identity(it)) }, DISMISSED, at)
         return picked.map { PickedFile(it.uri, it.name, it.sizeBytes, it.mimeType) }
     }
 
@@ -87,8 +90,19 @@ class DeviceImporter(
         const val BACKGROUND = "import.background"
         const val LAST_NOTIFIED = "import.lastNotified"
 
-        /** New = not offered before, one per file (the same file can sit in two watched folders), newest first. */
-        fun newOnly(files: List<DeviceFile>, seen: Set<String>): List<DeviceFile> =
-            files.filter { it.uri !in seen }.distinctBy { it.uri }.sortedByDescending { it.modifiedAt }
+        /** The same file seen through two sources (a folder and the whole phone) has two URIs. */
+        fun identity(f: DeviceFile) = "id:${f.name}|${f.sizeBytes ?: -1}|${f.modifiedAt / 1000}"
+
+        /** "filename|size" of a library document, to compare with a found file. */
+        fun libraryKey(filename: String, sizeBytes: Long?) = "${filename.lowercase()}|${sizeBytes ?: -1}"
+
+        /**
+         * New = not offered before (by URI or identity), not already in the library (same name and
+         * size), once per file, newest first.
+         */
+        fun newOnly(files: List<DeviceFile>, seen: Set<String>, inLibrary: Set<String> = emptySet()): List<DeviceFile> =
+            files.filter { it.uri !in seen && identity(it) !in seen && libraryKey(it.name, it.sizeBytes) !in inLibrary }
+                .distinctBy { identity(it) }
+                .sortedByDescending { it.modifiedAt }
     }
 }

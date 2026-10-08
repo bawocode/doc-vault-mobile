@@ -128,6 +128,15 @@ class IosLocalFiles : LocalFiles {
         withContext(Dispatchers.IO) { bytes.toNSData().writeToFile("$thumbs/$name", true) }
     }
 
+    override suspend fun adoptAsDocumentFile(path: String, documentId: String, name: String): String? = withContext(Dispatchers.IO) {
+        if (!fm.fileExistsAtPath(path)) return@withContext null
+        val dir = "$viewer/$documentId"
+        fm.createDirectoryAtPath(dir, true, null, null)
+        val target = "$dir/$name"
+        fm.removeItemAtPath(target, null)
+        if (fm.moveItemAtPath(path, target, null)) target else null
+    }
+
     override suspend fun openDocumentFile(documentId: String, name: String): FileSink = withContext(Dispatchers.IO) {
         val dir = "$viewer/$documentId"
         fm.createDirectoryAtPath(dir, true, null, null)

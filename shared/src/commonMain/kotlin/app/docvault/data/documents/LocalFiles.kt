@@ -21,6 +21,11 @@ interface LocalFiles {
     suspend fun openDocumentFile(documentId: String, name: String): FileSink
     suspend fun readFile(path: String): ByteArray?
     suspend fun deleteDocumentFiles(documentId: String)
+    /**
+     * Moves a staged upload into the document's viewer files (so it opens offline right after
+     * uploading, before the server has processed it). Returns the new path, or null if not supported.
+     */
+    suspend fun adoptAsDocumentFile(path: String, documentId: String, name: String): String? = null
 
     /** Sign-out: staged uploads, cached thumbnails and viewer files. */
     suspend fun wipe()

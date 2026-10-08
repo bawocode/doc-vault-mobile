@@ -9,8 +9,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Android 13+: asked after the first upload, so "documents ready" notifications can show. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Find new documents on this phone (2026-10-08): Android 11+ "All files access", the only way to
+         reach the Downloads folder; asked for only when you choose to scan the whole phone. Play allows
+         it for document management apps (declaration needed at release). Android 9-10 use read access. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <application
+        android:requestLegacyExternalStorage="true"
         android:name=".DocVaultApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

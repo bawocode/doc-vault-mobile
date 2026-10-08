@@ -159,6 +159,7 @@ fun ViewerScreen(
             is ViewerState.NotOnPhone -> s.doc
             is ViewerState.Unsupported -> s.doc
             is ViewerState.Failed -> s.doc
+            is ViewerState.NotUploadedYet -> s.doc
         }
         val ready = state as? ViewerState.Ready
         ViewerHeader(
@@ -172,6 +173,8 @@ fun ViewerScreen(
             }.takeIf { ready?.layout != null },
             panelOpen = paneMode && panelOpen,
         )
+        val shown = ready?.doc
+        if (shown != null && shown.status != "ready") LocalCopyStrip(uploaded = shown.status != "uploading")
         if (find.open) FindBar(find, vm::findQuery, vm::previousMatch, vm::nextMatch, vm::closeFind)
         else if (vm.target.origin != ViewerTarget.Origin.Library) OriginBar(vm.target, onBack)
         val pages: @Composable () -> Unit = {
@@ -192,6 +195,10 @@ fun ViewerScreen(
                         },
                     )
                     is ViewerState.NotOnPhone -> NotOnPhoneState(s.doc, onRetry = { vm.retry() })
+                is ViewerState.NotUploadedYet -> Message(
+                    "This Word file opens once it's uploaded",
+                    "It's saved on your phone and uploads as soon as you're online. PDFs can be read straight away.",
+                ) {}
                     is ViewerState.Unsupported -> UnsupportedState(s.doc)
                     is ViewerState.Failed -> Message(
                         "Couldn't open this document",
@@ -660,4 +667,16 @@ private fun Modifier.pinchToZoom(onZoomBy: (Float) -> Unit): Modifier = pointerI
             }
         } while (event.changes.any { it.pressed })
     }
+}
+
+/** Reading the phone's own copy before the server has processed it. */
+@Composable
+private fun LocalCopyStrip(uploaded: Boolean) {
+    val c = DocVaultTheme.colors
+    Text(
+        if (uploaded) "Still being read · highlights, notes and find arrive when it's ready"
+        else "Not uploaded yet · uploads when you're online; highlights and notes come after",
+        style = DocVaultTheme.type.meta, color = c.infoTint.content,
+        modifier = Modifier.fillMaxWidth().background(c.infoTint.background).padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2),
+    )
 }

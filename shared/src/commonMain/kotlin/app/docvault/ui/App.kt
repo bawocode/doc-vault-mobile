@@ -332,7 +332,12 @@ private fun Shell() {
                         onReminders = { nav.navigate(RemindersRoute) },
                     )
                 } }
-                composable<FoldersRoute> { ReadableWidth { app.docvault.ui.library.WatchedFoldersScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
+                composable<FoldersRoute> {
+                    ReadableWidth {
+                        // A new folder: go to the Library, which scans and shows what it found.
+                        app.docvault.ui.library.WatchedFoldersScreen(koinViewModel(), onBack = { nav.popBackStack() }, onAdded = { app.docvault.data.notify.AppLinks.openImportReview() })
+                    }
+                }
                 composable<RemindersRoute> { ReadableWidth { app.docvault.ui.viewer.RemindersScreen(koinViewModel(), onBack = { nav.popBackStack() }, onOpen = { nav.navigate(ViewerRoute(it)) }) } }
                 composable<NotificationsRoute> { ReadableWidth { app.docvault.ui.profile.NotificationsScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }
                 composable<SignInMethodsRoute> { ReadableWidth { app.docvault.ui.profile.SignInMethodsScreen(koinViewModel(), onBack = { nav.popBackStack() }) } }

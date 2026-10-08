@@ -97,6 +97,14 @@ class AndroidLocalFiles(context: Context) : LocalFiles {
         }
     }
 
+    override suspend fun adoptAsDocumentFile(path: String, documentId: String, name: String): String? = withContext(Dispatchers.IO) {
+        val source = File(path).takeIf { it.isFile } ?: return@withContext null
+        val target = File(File(viewer, documentId).apply { mkdirs() }, name)
+        target.delete()
+        if (source.renameTo(target)) return@withContext target.absolutePath
+        runCatching { source.copyTo(target, overwrite = true); source.delete(); target.absolutePath }.getOrNull()
+    }
+
     override suspend fun openDocumentFile(documentId: String, name: String): FileSink = withContext(Dispatchers.IO) {
         val dir = File(viewer, documentId).apply { mkdirs() }
         val target = File(dir, name)

@@ -29,7 +29,7 @@ import app.docvault.ui.theme.DvSpace
 /** Processing detail (SCR-p44): tap a processing card to see each stage and what it's doing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProcessingDetailSheet(card: CardModel.Processing, load: suspend (String) -> DocumentDetailDto?, onDismiss: () -> Unit) {
+fun ProcessingDetailSheet(card: CardModel.Processing, load: suspend (String) -> DocumentDetailDto?, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null) {
     val c = DocVaultTheme.colors
     val detail by produceState<DocumentDetailDto?>(null, card) { value = load(card.id) }
     DvSheet(onDismiss) {
@@ -50,7 +50,9 @@ fun ProcessingDetailSheet(card: CardModel.Processing, load: suspend (String) -> 
             )
             StageRow(3, "Writing the summary and key points", "Usually under 30 s for one page", done = false, active = card.step == Step.Summarise)
             StageRow(4, "Ready", "Category and tags suggested for you to confirm", done = false, active = false)
-            DvButton("Done", onDismiss, modifier = Modifier.padding(top = DvSpace.s4))
+            // Readable while it's being read: the copy kept from the upload (or the server's original).
+            onOpen?.let { DvButton("Open document", it, modifier = Modifier.padding(top = DvSpace.s4)) }
+            DvButton("Done", onDismiss, variant = app.docvault.ui.components.ButtonVariant.Secondary, modifier = Modifier.padding(top = DvSpace.s2))
         }
     }
 }

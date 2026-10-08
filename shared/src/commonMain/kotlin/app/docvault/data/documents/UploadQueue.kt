@@ -50,6 +50,8 @@ class UploadQueue(
     private val retryDelayMs: (attempt: Int) -> Long = { attempt -> (2_000L shl attempt.coerceAtMost(5)).coerceAtMost(60_000L) },
     private val network: StateFlow<NetworkStatus> = MutableStateFlow(NetworkStatus.Unknown),
     private val wifiOnly: StateFlow<Boolean> = MutableStateFlow(false),
+    /** After a successful upload: keep the staged file as the offline copy (true) instead of deleting it. */
+    private val keepAsOfflineCopy: suspend (PendingUpload) -> Boolean = { false },
 ) {
     private val mutex = Mutex()
     private val _completed = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -238,13 +240,14 @@ class UploadQueue(
     private suspend fun complete(upload: PendingUpload) {
         val doc = api.completeUpload(upload.uploadId!!)
         store.upsert(doc)
-        finish(upload)
+        val kept = runCatching { keepAsOfflineCopy(upload) }.getOrDefault(false)
+        finish(upload, deleteStaged = !kept)
         _completed.tryEmit(upload.documentId)
     }
 
-    private suspend fun finish(upload: PendingUpload) {
+    private suspend fun finish(upload: PendingUpload, deleteStaged: Boolean = true) {
         store.removeUpload(upload.documentId)
-        files.delete(upload.stagedPath)
+        if (deleteStaged) files.delete(upload.stagedPath)
         _progress.update { it - upload.documentId }
     }
 
