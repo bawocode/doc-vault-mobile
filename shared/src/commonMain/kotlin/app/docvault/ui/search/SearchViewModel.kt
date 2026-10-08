@@ -8,6 +8,9 @@ import app.docvault.data.documents.DocumentsApi
 import app.docvault.data.documents.LibraryStore
 import app.docvault.data.documents.SearchFilters
 import app.docvault.data.documents.SearchHitDto
+import app.docvault.data.intelligence.FactSearchResponseDto
+import app.docvault.data.intelligence.IntelligenceApi
+import app.docvault.platform.todayLocal
 import app.docvault.data.remote.ApiException
 import app.docvault.data.search.HitSource
 import app.docvault.data.search.LocalSearch
@@ -46,6 +49,10 @@ data class SearchState(
     val recent: List<String> = emptyList(),
     /** Documents whose page text is on this phone (offline note, SCR-p17). */
     val cachedCount: Long = 0,
+    /** "Find anything": answers and matches from the documents' extracted details (P2). */
+    val facts: FactSearchResponseDto? = null,
+    /** The model is reading the query (after Search on the keyboard, when the rules weren't sure). */
+    val readingQuestion: Boolean = false,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
     val keywordCount: Int get() = list.keyword.size
@@ -64,11 +71,14 @@ class SearchViewModel(
     private val api: DocumentsApi,
     private val library: LibraryStore,
     private val searchStore: SearchStore,
+    /** Null where facts search isn't wired (tests of keyword search). */
+    private val intelligence: IntelligenceApi? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SearchState())
     val state: StateFlow<SearchState> = _state.asStateFlow()
     val categories: StateFlow<List<CategoryDto>> = library.categories().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private var job: Job? = null
+    private var deepJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -96,15 +106,47 @@ class SearchViewModel(
         }
     }
 
+    /**
+     * Search on the keyboard: when the rules couldn't read a question ("anything about my cover for the
+     * car?"), the model reads it (seconds on the local model) and the details refine.
+     */
+    fun submit() {
+        remember()
+        val q = state.value.query.trim()
+        val current = state.value.facts
+        val api = intelligence ?: return
+        if (q.split(' ').size < 2 || current == null || current.plan.confident || state.value.offline) return
+        deepJob?.cancel()
+        deepJob = viewModelScope.launch {
+            _state.update { it.copy(readingQuestion = true) }
+            try {
+                val deep = api.searchFacts(q, todayLocal().iso(), deep = true)
+                _state.update { if (it.query.trim() == q) it.copy(facts = deep) else it }
+            } catch (e: ApiException) {
+                // The keyword and meaning results stand.
+            } finally {
+                _state.update { it.copy(readingQuestion = false) }
+            }
+        }
+    }
+
     private fun run() {
         job?.cancel()
+        deepJob?.cancel()
         val q = state.value.query
         val filters = state.value.filters
         if (q.isBlank()) {
-            _state.update { it.copy(list = SearchList(), serverPending = false, relatedPending = false) }
+            _state.update { it.copy(list = SearchList(), serverPending = false, relatedPending = false, facts = null, readingQuestion = false) }
             return
         }
         job = viewModelScope.launch {
+            intelligence?.let { api ->
+                // Facts arrive alongside keyword results; filters (category, type) don't apply to them.
+                launch {
+                    val res = runCatching { api.searchFacts(q.trim(), todayLocal().iso()) }.getOrNull()
+                    _state.update { it.copy(facts = res?.takeIf { r -> r.items.isNotEmpty() || r.plan.intent == "answer" }) }
+                }
+            }
             val typed = TimeSource.Monotonic.markNow()
             val localResults = local.search(q, filters)
             _state.update { s ->

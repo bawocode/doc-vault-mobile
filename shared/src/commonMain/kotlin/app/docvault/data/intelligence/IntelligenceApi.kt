@@ -5,6 +5,7 @@ import app.docvault.data.remote.bodyOrThrow
 import app.docvault.data.remote.jsonBody
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import kotlinx.serialization.Serializable
 
@@ -55,7 +56,43 @@ data class UpdateFactRequest(
     val valueNum: Double? = null,
 )
 
+@Serializable data class PlanAmountDto(val op: String, val value: Double, val currency: String? = null, val percent: Boolean = false)
+@Serializable data class PlanDateRangeDto(val from: String? = null, val to: String? = null)
+
+/** How "Find anything" read the query (shown as "Understood: Insurance · Expiry dates"). */
+@Serializable
+data class QueryPlanDto(
+    /** find | answer | list */
+    val intent: String,
+    val docTypes: List<String> = emptyList(),
+    val factTypes: List<String> = emptyList(),
+    val kinds: List<String> = emptyList(),
+    val amount: PlanAmountDto? = null,
+    val dateRange: PlanDateRangeDto? = null,
+    val entities: List<String> = emptyList(),
+    val text: String = "",
+    val understood: List<String> = emptyList(),
+    val confident: Boolean = false,
+    /** rules | model */
+    val source: String = "rules",
+)
+
+@Serializable data class FactHitDto(val documentId: String, val documentTitle: String, val docType: String? = null, val fact: FactDto)
+
+@Serializable
+data class FactSearchResponseDto(val plan: QueryPlanDto, val items: List<FactHitDto> = emptyList(), val documentCount: Int = 0)
+
 class IntelligenceApi(private val client: HttpClient) {
+    /** "Find anything": answers and matches from extracted facts. [deep] lets the model read the query (slow). */
+    suspend fun searchFacts(q: String, today: String, deep: Boolean = false): FactSearchResponseDto =
+        apiCall {
+            client.get("v1/search/facts") {
+                parameter("q", q)
+                parameter("today", today)
+                if (deep) parameter("deep", "true")
+            }
+        }.bodyOrThrow()
+
     suspend fun forDocument(documentId: String): IntelligenceDto =
         apiCall { client.get("v1/documents/$documentId/intelligence") }.bodyOrThrow()
 

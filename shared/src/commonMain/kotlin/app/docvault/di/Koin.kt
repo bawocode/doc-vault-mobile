@@ -182,7 +182,7 @@ fun appModule(config: AppConfig) = module {
     viewModelOf(::LibraryViewModel)
     viewModelOf(::OfflineQueueViewModel)
     viewModelOf(::AddPickerViewModel)
-    viewModelOf(::SearchViewModel)
+    viewModel { SearchViewModel(get(), get(), get(), get(), get()) }
     viewModel { (target: ViewerTarget) -> ViewerViewModel(target, get(), get(), get(), get(), get(), get()) }
     viewModelOf(::CategoriesViewModel)
     viewModelOf(::FavouritesViewModel)

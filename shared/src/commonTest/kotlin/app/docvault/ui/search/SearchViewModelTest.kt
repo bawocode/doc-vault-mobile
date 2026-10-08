@@ -1,6 +1,7 @@
 package app.docvault.ui.search
 
 import app.docvault.data.documents.DocumentsApi
+import app.docvault.data.intelligence.IntelligenceApi
 import app.docvault.data.remote.createHttpClient
 import app.docvault.data.remote.createTransferClient
 import app.docvault.data.search.CardHit
@@ -47,13 +48,24 @@ class SearchViewModelTest {
             DocumentsApi(createHttpClient("http://api.test/", api.engine), createTransferClient(api.engine)),
             library,
             store,
+            IntelligenceApi(createHttpClient("http://api.test/", api.engine)),
         )
     }
+
+    private fun factsReply(intent: String, confident: Boolean, vararg docs: String, source: String = "rules") =
+        """{"plan":{"intent":"$intent","confident":$confident,"understood":["Insurance","Expiry dates"],"source":"$source"},"items":[${docs.joinToString(",") { d ->
+            """{"documentId":"$d","documentTitle":"Policy $d","docType":"insurance_policy","fact":{"id":"f-$d","kind":"date_event","type":"expiry","label":"Expires","valueText":"18 March 2027","valueDate":"2027-03-18","quote":"expires on 18 March 2027","page":2,"charStart":10,"charEnd":35,"confidence":0.9,"needsReview":false,"status":"suggested","leadDays":[30,7]}}"""
+        }}],"documentCount":${docs.size}}"""
+
+    private fun factsCalls() = api.requests.filter { it.url.encodedPath == "/v1/search/facts" }
 
     private fun hit(id: String, label: String? = null) =
         """{"kind":"document","documentId":"$id","score":0.5,"match":{"page":2,"headingPath":[],"snippet":"text of $id","highlights":[],"chunkId":"c-$id","charRange":[0,10]}${label?.let { ""","relatedLabel":"$it"""" } ?: ""}}"""
 
     private suspend fun given(local: List<String>, server: List<String>, related: List<String>, degraded: Boolean = false) {
+        if ("GET /v1/search/facts" !in api.routes) {
+            api.routes["GET /v1/search/facts"] = { respond(factsReply("find", false), HttpStatusCode.OK, FakeApi.JSON) }
+        }
         (local + server + related).distinct().forEach { library.upsert(doc(it)) }
         store.cardHits = local.mapIndexed { i, id -> CardHit(id, i.toDouble()) }
         api.routes["GET /v1/search/lexical"] = {
@@ -143,5 +155,50 @@ class SearchViewModelTest {
         assertFalse(vm.state.value.relatedPending)
         assertTrue(semanticCalls().isEmpty())
         assertEquals(listOf("a"), vm.state.value.list.keyword.map { it.documentId })
+    }
+
+    @Test fun aQuestionIsAnsweredFromTheDocumentsDetails() = test {
+        api.routes["GET /v1/search/facts"] = { respond(factsReply("answer", true, "p1"), HttpStatusCode.OK, FakeApi.JSON) }
+        given(local = emptyList(), server = emptyList(), related = emptyList())
+        vm.onQuery("when does my insurance expire?")
+        settle { it.settled && it.facts != null }
+        val f = vm.state.value.facts!!
+        assertEquals("p1", f.items.single().documentId)
+        assertEquals(listOf("Insurance", "Expiry dates"), f.plan.understood)
+        val target = f.items.single().target()
+        assertEquals(2, target.page)
+        assertEquals(10 until 35, target.range, "Go to passage highlights the quote")
+        assertEquals(1, factsCalls().size)
+        assertEquals(null, factsCalls().single().url.parameters["deep"], "typing never asks the model")
+    }
+
+    @Test fun searchOnTheKeyboardAsksTheModelOnlyWhenTheRulesWerentSure() = test {
+        api.routes["GET /v1/search/facts"] = { req ->
+            if (req.url.parameters["deep"] == "true") respond(factsReply("answer", true, "m1", source = "model"), HttpStatusCode.OK, FakeApi.JSON)
+            else respond(factsReply("answer", false), HttpStatusCode.OK, FakeApi.JSON)
+        }
+        given(local = emptyList(), server = emptyList(), related = emptyList())
+        vm.onQuery("my cover for the motor")
+        settle { it.settled && it.facts != null }
+        assertTrue(vm.state.value.facts!!.items.isEmpty())
+        vm.submit()
+        settle { !it.readingQuestion && it.facts?.plan?.source == "model" }
+        assertEquals("m1", vm.state.value.facts!!.items.single().documentId)
+        assertEquals(listOf(null, "true"), factsCalls().map { it.url.parameters["deep"] })
+
+        // Confident rules: Search doesn't call the model.
+        api.routes["GET /v1/search/facts"] = { respond(factsReply("answer", true, "p1"), HttpStatusCode.OK, FakeApi.JSON) }
+        vm.onQuery("when does my insurance expire")
+        settle { it.settled && it.facts?.items?.firstOrNull()?.documentId == "p1" }
+        vm.submit()
+        settle { !it.readingQuestion }
+        assertEquals(1, factsCalls().count { it.url.parameters["deep"] == "true" })
+    }
+
+    @Test fun severalMatchingDocumentsAreAllListed() {
+        val hits = listOf("a", "a", "b").mapIndexed { i, d ->
+            app.docvault.data.intelligence.FactHitDto(d, "Doc $d", null, app.docvault.data.intelligence.FactDto("f$i", "date_event", "expiry", "Expires", "x", quote = "q", page = 1, charStart = 0, charEnd = 1, confidence = 0.9, needsReview = false, status = "suggested"))
+        }
+        assertEquals(listOf("a", "b"), bestPerDocument(hits).map { it.documentId })
     }
 }

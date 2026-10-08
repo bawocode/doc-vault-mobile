@@ -243,7 +243,15 @@ private fun Shell() {
                 } }
                 composable<SearchRoute> { ReadableWidth {
                     // The ViewModel lives in this back-stack entry: back from a result restores query + rows (VIEW-4).
-                    SearchScreen(koinViewModel<SearchViewModel>(), onOpen = { nav.navigate(it.route()) }, onCancel = { nav.popBackStack() })
+                    val askApi = koinInject<AskApi>()
+                    val askScope = rememberCoroutineScope()
+                    SearchScreen(
+                        koinViewModel<SearchViewModel>(), onOpen = { nav.navigate(it.route()) }, onCancel = { nav.popBackStack() },
+                        // No detail answers the question: a normal Ask conversation with it.
+                        onAsk = { q ->
+                            askScope.launch { runCatching { askApi.createConversation(ScopeDto.All) }.onSuccess { conv -> nav.navigate(ConversationRoute(conv.id, q)) } }
+                        },
+                    )
                 } }
                 composable<ViewerRoute> { e ->
                     val target = e.toRoute<ViewerRoute>().target()

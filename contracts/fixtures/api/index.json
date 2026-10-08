@@ -39,5 +39,6 @@
   "highlights.json": "HighlightListDto",
   "highlight.json": "HighlightDto",
   "intelligence.json": "IntelligenceDto",
-  "reminders.json": "ReminderListDto"
+  "reminders.json": "ReminderListDto",
+  "fact-search.json": "FactSearchResponseDto"
 }

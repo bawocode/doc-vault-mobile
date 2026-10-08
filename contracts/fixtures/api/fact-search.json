@@ -1,0 +1,56 @@
+{
+  "plan": {
+    "intent": "answer",
+    "docTypes": [
+      "insurance_policy"
+    ],
+    "factTypes": [
+      "expiry"
+    ],
+    "kinds": [],
+    "amount": null,
+    "dateRange": {
+      "from": "2026-10-08",
+      "to": "2027-01-06"
+    },
+    "entities": [],
+    "text": "car",
+    "understood": [
+      "Next 90 days",
+      "Expiry dates",
+      "Insurance"
+    ],
+    "confident": true,
+    "source": "rules"
+  },
+  "items": [
+    {
+      "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+      "documentTitle": "Motor Insurance Policy Schedule",
+      "docType": "insurance_policy",
+      "fact": {
+        "id": "0192f3a0-2222-7000-8000-00000000f001",
+        "kind": "date_event",
+        "type": "end",
+        "label": "Ends",
+        "valueText": "30 June 2027",
+        "valueDate": "2027-06-30",
+        "valueNum": null,
+        "currency": null,
+        "unit": null,
+        "quote": "The tenancy begins on 1 July 2026 and ends on 30 June 2027.",
+        "page": 1,
+        "charStart": 182,
+        "charEnd": 241,
+        "confidence": 0.95,
+        "needsReview": false,
+        "status": "suggested",
+        "leadDays": [
+          30,
+          7
+        ]
+      }
+    }
+  ],
+  "documentCount": 1
+}

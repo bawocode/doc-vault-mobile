@@ -73,7 +73,7 @@ import kotlin.time.Duration.Companion.days
 
 /** Search (SCR-p13–17). The query and results survive opening a result and coming back (VIEW-4). */
 @Composable
-fun SearchScreen(vm: SearchViewModel, onOpen: (ViewerTarget) -> Unit, onCancel: () -> Unit) {
+fun SearchScreen(vm: SearchViewModel, onOpen: (ViewerTarget) -> Unit, onCancel: () -> Unit, onAsk: ((String) -> Unit)? = null) {
     val state by vm.state.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
@@ -88,6 +88,8 @@ fun SearchScreen(vm: SearchViewModel, onOpen: (ViewerTarget) -> Unit, onCancel: 
         },
         onCancel = onCancel,
         onFilters = { filtersOpen = true },
+        onSubmit = vm::submit,
+        onAsk = onAsk,
         onClearFilters = { vm.onFilters(SearchFilters()) },
     )
     if (filtersOpen) {
@@ -106,6 +108,8 @@ fun SearchContent(
     onFilters: () -> Unit,
     onClearFilters: () -> Unit,
     autoFocus: Boolean = true,
+    onSubmit: () -> Unit = {},
+    onAsk: ((String) -> Unit)? = null,
 ) {
     val c = DocVaultTheme.colors
     val focus = remember { FocusRequester() }
@@ -119,7 +123,7 @@ fun SearchContent(
                 leadingIcon = { Icon(DvIcons.Search, contentDescription = null, tint = c.textSecondary) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                 shape = RoundedCornerShape(DvRadius.md),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = c.bgSurface, unfocusedContainerColor = c.bgSurface,
@@ -152,12 +156,23 @@ fun SearchContent(
         }
         when {
             !state.hasQuery -> RecentSearches(state.recent, onQuery)
-            state.list.keyword.isEmpty() && state.list.related.isEmpty() && state.settled -> NoResults(state, onClearFilters, onQuery)
+            state.list.keyword.isEmpty() && state.list.related.isEmpty() && state.settled && state.facts?.items.isNullOrEmpty() ->
+                Column {
+                    state.facts?.let { f ->
+                        Column(Modifier.padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2)) {
+                            FactResults(f, state.readingQuestion, onOpen, onAsk, state.query)
+                        }
+                    }
+                    NoResults(state, onClearFilters, onQuery)
+                }
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = DvSpace.pageInset, end = DvSpace.pageInset, top = DvSpace.s2, bottom = DvSpace.s7),
                 verticalArrangement = Arrangement.spacedBy(DvSpace.stackGap),
             ) {
+                state.facts?.let { f ->
+                    item(key = "facts") { FactResults(f, state.readingQuestion, onOpen, onAsk, state.query) }
+                }
                 items(state.list.keyword, key = { it.documentId }) { row ->
                     state.docs[row.documentId]?.let { doc -> SearchResultCard(doc, row, categories, onOpen) }
                 }
