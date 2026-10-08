@@ -48,7 +48,8 @@
         "leadDays": [
           30,
           7
-        ]
+        ],
+        "note": null
       }
     }
   ],

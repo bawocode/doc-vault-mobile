@@ -57,7 +57,7 @@ sealed interface PanelPlacement {
     }
 }
 
-enum class PanelTab(val label: String) { Notes("Highlights & notes"), Summary("Summary") }
+enum class PanelTab(val label: String) { Notes("Highlights & notes"), Summary("Summary"), Details("Details") }
 
 /** The pane: a tab row, a collapse button, and the tab's content. */
 @Composable

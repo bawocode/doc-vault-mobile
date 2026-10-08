@@ -1312,6 +1312,11 @@
             "description": "Shown as \"Please confirm\"",
             "type": "boolean"
           },
+          "note": {
+            "description": "Fixed sentence for items to review and obligations (\"Potentially important: …\")",
+            "nullable": true,
+            "type": "string"
+          },
           "page": {
             "type": "number"
           },
@@ -1366,7 +1371,8 @@
           "confidence",
           "needsReview",
           "status",
-          "leadDays"
+          "leadDays",
+          "note"
         ],
         "type": "object"
       },
@@ -3355,9 +3361,11 @@
       "UpdateFactDto": {
         "properties": {
           "status": {
+            "description": "suggested = undo a dismissal",
             "enum": [
               "confirmed",
-              "dismissed"
+              "dismissed",
+              "suggested"
             ],
             "type": "string"
           },
@@ -4651,6 +4659,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Also return dismissed items (to restore them)",
+            "in": "query",
+            "name": "includeDismissed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

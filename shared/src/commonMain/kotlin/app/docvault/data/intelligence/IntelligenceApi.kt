@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * One item the document says, with the exact passage it came from (docs/plans/document-intelligence.md).
- * kind: date_event | amount | party | identifier | term | obligation | review_item.
+ * kind: date_event | amount | party | identifier | place | term | obligation | review_item.
  */
 @Serializable
 data class FactDto(
@@ -34,6 +34,8 @@ data class FactDto(
     val status: String,
     /** Suggested reminder lead times in days (date facts only), most useful first. */
     val leadDays: List<Int>? = null,
+    /** Fixed sentence for items to review and obligations ("Potentially important: …"). */
+    val note: String? = null,
 )
 
 @Serializable data class EntityRefDto(val id: String, val name: String, val kind: String, val role: String? = null)
@@ -48,6 +50,7 @@ data class IntelligenceDto(
     val entities: List<EntityRefDto> = emptyList(),
 )
 
+/** status: confirmed | dismissed | suggested (undo a dismissal). */
 @Serializable
 data class UpdateFactRequest(
     val status: String? = null,
@@ -93,8 +96,10 @@ class IntelligenceApi(private val client: HttpClient) {
             }
         }.bodyOrThrow()
 
-    suspend fun forDocument(documentId: String): IntelligenceDto =
-        apiCall { client.get("v1/documents/$documentId/intelligence") }.bodyOrThrow()
+    suspend fun forDocument(documentId: String, includeDismissed: Boolean = false): IntelligenceDto =
+        apiCall {
+            client.get("v1/documents/$documentId/intelligence") { if (includeDismissed) parameter("includeDismissed", "true") }
+        }.bodyOrThrow()
 
     suspend fun update(factId: String, request: UpdateFactRequest): FactDto =
         apiCall { client.patch("v1/facts/$factId") { jsonBody(request) } }.bodyOrThrow()

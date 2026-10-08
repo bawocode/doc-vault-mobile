@@ -151,6 +151,7 @@ fun ViewerScreen(
     var jumpTo by remember { mutableStateOf<Int?>(null) }
     /** A brief item's source passage, highlighted until another is chosen. */
     var passage by remember { mutableStateOf<Passage?>(null) }
+    var detailsOpen by remember { mutableStateOf(false) }
     LaunchedEffect(autoCategorise) { if (autoCategorise) { categoriseOpen = true; vm.categoriseShown() } }
     val c = DocVaultTheme.colors
     val density = LocalDensity.current
@@ -229,6 +230,14 @@ fun ViewerScreen(
                             onSimilar = onSimilar?.let { open -> { open(d.id, d.title) } },
                             inPanel = true,
                             onOpenPassage = { passage = it; jumpTo = it.page },
+                            onDetails = { panelTab = PanelTab.Details },
+                        )
+                    }
+                    PanelTab.Details -> liveDoc?.let { d ->
+                        DetailsContent(
+                            d, onOpenPassage = { passage = it; jumpTo = it.page },
+                            onCopy = { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) },
+                            inPanel = true,
                         )
                     }
                 }
@@ -288,6 +297,15 @@ fun ViewerScreen(
             onDismiss = { summaryOpen = false },
             onSimilar = onSimilar?.let { open -> { summaryOpen = false; open(d.id, d.title) } },
             onOpenPassage = { passage = it; jumpTo = it.page; summaryOpen = false },
+            onDetails = { summaryOpen = false; detailsOpen = true },
+        )
+    }
+    if (detailsOpen && d != null) {
+        DetailsSheet(
+            d,
+            onOpenPassage = { passage = it; jumpTo = it.page; detailsOpen = false },
+            onCopy = { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) },
+            onDismiss = { detailsOpen = false },
         )
     }
     if (categoriseOpen && d != null && d.suggestion?.state == "pending") {

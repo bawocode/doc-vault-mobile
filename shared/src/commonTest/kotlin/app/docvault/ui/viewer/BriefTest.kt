@@ -57,4 +57,21 @@ class BriefTest {
         assertNull(Ymd.parse("18/03/2031"))
         assertEquals("2031-03-08", Ymd(2031, 3, 8).iso())
     }
+
+    @Test fun detailsListReviewItemsFirstAndLeaveDismissedOut() {
+        val sections = detailSections(
+            listOf(
+                fact("ref", "identifier"),
+                fact("addr", "place"),
+                fact("end", "date_event", "2027-03-01"),
+                fact("start", "date_event", "2026-03-01"),
+                fact("renew", "review_item"),
+                fact("must", "obligation"),
+                fact("gone", "review_item", status = "dismissed"),
+            ),
+        )
+        assertEquals(listOf("Items to review", "Your obligations", "Events and dates", "Places", "Reference numbers"), sections.map { it.title })
+        assertEquals(listOf("renew"), sections.first().facts.map { it.id })
+        assertEquals(listOf("start", "end"), sections.first { it.title == "Events and dates" }.facts.map { it.id }, "past dates stay, in order")
+    }
 }

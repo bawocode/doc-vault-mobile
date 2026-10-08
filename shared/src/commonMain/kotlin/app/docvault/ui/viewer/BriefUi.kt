@@ -51,7 +51,7 @@ import kotlin.math.roundToLong
 data class Passage(val page: Int, val start: Int, val end: Int)
 
 /** Last intelligence fetched per document this session, so reopening (or going offline) still shows it. */
-private val seen = mutableMapOf<String, IntelligenceDto>()
+internal val seen = mutableMapOf<String, IntelligenceDto>()
 
 /**
  * The document's intelligence, refreshed whenever the card changes (extraction finishing bumps it).
@@ -74,7 +74,13 @@ fun rememberIntelligence(doc: DocumentDto): IntelligenceDto? {
  * passage, highlighted). Items the extractor was unsure of ask to be checked. Never advice.
  */
 @Composable
-fun BriefSection(doc: DocumentDto, intel: IntelligenceDto?, onOpenPassage: (Passage) -> Unit, onChanged: (IntelligenceDto) -> Unit) {
+fun BriefSection(
+    doc: DocumentDto,
+    intel: IntelligenceDto?,
+    onOpenPassage: (Passage) -> Unit,
+    onChanged: (IntelligenceDto) -> Unit,
+    onDetails: (() -> Unit)? = null,
+) {
     val c = DocVaultTheme.colors
     if (intel == null) return
     if (intel.status == "pending" && intel.facts.isEmpty()) {
@@ -125,6 +131,7 @@ fun BriefSection(doc: DocumentDto, intel: IntelligenceDto?, onOpenPassage: (Pass
             "AI-generated from this document · may contain errors · not legal, tax or financial advice. Tap an item to see where it says so.",
             style = DocVaultTheme.type.meta, color = c.textSecondary,
         )
+        onDetails?.let { TextButton(onClick = it) { Text("See all details", style = DocVaultTheme.type.label, color = c.brandPrimary) } }
     }
     remindFor?.let { f ->
         val date = f.valueDate?.let(Ymd::parse)

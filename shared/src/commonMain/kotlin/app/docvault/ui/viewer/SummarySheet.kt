@@ -58,6 +58,8 @@ fun SummarySheet(
     inPanel: Boolean = false,
     /** A brief item's source passage: scroll there and highlight it. */
     onOpenPassage: (Passage) -> Unit = { onOpenPage(it.page) },
+    /** Opens Details (everything extracted, with confirm/dismiss); null hides the link. */
+    onDetails: (() -> Unit)? = null,
 ) {
     val c = DocVaultTheme.colors
     var editing by remember { mutableStateOf(false) }
@@ -118,7 +120,7 @@ fun SummarySheet(
                 }
             }
             if (!editing) {
-                BriefSection(doc, intel, onOpenPassage, onChanged = { intel = it })
+                BriefSection(doc, intel, onOpenPassage, onChanged = { intel = it }, onDetails = onDetails)
                 DateRemindersSection(doc, showFoundDates = intel?.facts?.none { it.kind == "date_event" } ?: true)
             }
             Text("Tags", style = DocVaultTheme.type.label, color = c.textSecondary)
