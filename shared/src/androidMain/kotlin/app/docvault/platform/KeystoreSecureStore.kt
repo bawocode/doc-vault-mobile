@@ -34,16 +34,32 @@ class KeystoreSecureStore(context: Context) : SecureStore {
 
     override fun get(key: String): String? {
         val stored = prefs.getString(key, null) ?: return null
-        return runCatching {
-            val bytes = Base64.decode(stored, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_SIZE))
-            String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE), Charsets.UTF_8)
-        }.getOrElse {
-            remove(key) // undecryptable (key lost): treat as absent
-            null
+        var lastError: Throwable? = null
+        repeat(3) { attempt ->
+            try {
+                val bytes = Base64.decode(stored, Base64.NO_WRAP)
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_SIZE))
+                return String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE), Charsets.UTF_8)
+            } catch (e: Exception) {
+                if (permanent(e)) {
+                    remove(key) // undecryptable for good (key lost or data damaged): treat as absent
+                    return null
+                }
+                // Keystore busy or briefly unavailable (seen under heavy load): never drop the session for it.
+                lastError = e
+                Thread.sleep(100L * (attempt + 1))
+            }
         }
+        android.util.Log.w("SecureStore", "keystore unavailable; keeping the stored value", lastError)
+        return null
     }
+
+    private fun permanent(e: Exception) =
+        e is javax.crypto.AEADBadTagException ||
+            e is android.security.keystore.KeyPermanentlyInvalidatedException ||
+            e is java.security.UnrecoverableKeyException ||
+            e is IllegalArgumentException // not Base64: damaged
 
     override fun put(key: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
