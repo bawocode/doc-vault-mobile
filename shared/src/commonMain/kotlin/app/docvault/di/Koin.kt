@@ -26,6 +26,10 @@ import app.docvault.data.offline.UploadSettings
 import app.docvault.platform.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToOneOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.SupervisorJob
 import kotlin.time.Clock
 import app.docvault.data.search.LocalSearch
@@ -78,7 +82,14 @@ import app.docvault.ui.profile.ProfileViewModel
 import app.docvault.ui.profile.SharedLinksViewModel
 
 /** googleServerClientId: Google sign-in's web client id; null = Google sign-in hidden (Stage 9). */
-data class AppConfig(val apiBaseUrl: String, val isDebug: Boolean, val appVersion: String, val googleServerClientId: String? = null)
+data class AppConfig(
+    val apiBaseUrl: String,
+    val isDebug: Boolean,
+    val appVersion: String,
+    val googleServerClientId: String? = null,
+    /** AdMob banner unit id; null = no ads on this platform. */
+    val adBannerUnitId: String? = null,
+)
 
 @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 fun appModule(config: AppConfig) = module {
@@ -112,6 +123,22 @@ fun appModule(config: AppConfig) = module {
         )
     }
     single { UploadSettings(get(), get(named("app"))) }
+    single { app.docvault.data.billing.BillingApi(get()) }
+    single {
+        val db: app.docvault.db.DocVaultDatabase = get()
+        app.docvault.data.billing.Premium(
+            api = get(),
+            store = getOrNull<app.docvault.platform.StoreBilling>(),
+            plan = db.accountQueries.current().asFlow().mapToOneOrNull(Dispatchers.IO).map { it?.plan },
+            refreshAccount = { runCatching { get<AuthRepository>().refreshAccount() } },
+            canSimulate = config.isDebug,
+        )
+    }
+    single {
+        app.docvault.data.billing.CrashSettings(
+            get(), getOrNull<app.docvault.platform.CrashReporting>() ?: app.docvault.platform.NoCrashReporting, get(named("app")),
+        )
+    }
     single { Outbox(get(), get(), get(), now = { Clock.System.now().toEpochMilliseconds() }) }
     single { SessionStore(get()) }
     single {
@@ -150,7 +177,11 @@ fun appModule(config: AppConfig) = module {
         SyncEngine(
             get(), get(),
             afterPage = { page -> get<Outbox>().reapply(page.documents) },
-            afterSync = { get<app.docvault.data.device.Reminders>().sync() },
+            afterSync = {
+                runCatching { get<app.docvault.data.device.Reminders>().sync() }
+                // A purchase whose check failed earlier, or a pending payment that has cleared.
+                get<app.docvault.data.billing.Premium>().restore(silent = true)
+            },
         )
     }
     single {

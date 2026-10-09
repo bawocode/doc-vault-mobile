@@ -43,6 +43,11 @@ kotlin {
             implementation(libs.googleid)
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.messaging)
+            // Ads (banners on list screens), consent (UMP), Premium (Play Billing), crash reports.
+            implementation(libs.firebase.crashlytics)
+            implementation(libs.play.services.ads)
+            implementation(libs.google.ump)
+            implementation(libs.play.billing)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

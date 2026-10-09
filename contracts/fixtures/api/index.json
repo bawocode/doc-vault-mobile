@@ -43,5 +43,7 @@
   "fact-search.json": "FactSearchResponseDto",
   "contacts.json": "ContactListDto",
   "compare.json": "CompareDto",
-  "draft-email.json": "DraftEmailDto"
+  "draft-email.json": "DraftEmailDto",
+  "billing-config.json": "BillingConfigDto",
+  "billing-status.json": "BillingStatusDto"
 }

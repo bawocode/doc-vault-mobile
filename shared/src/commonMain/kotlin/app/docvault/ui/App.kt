@@ -265,7 +265,12 @@ private fun Shell() {
                     )
                 }
                 composable<CategoriesRoute> {
-                    CategoriesScreen(koinViewModel(), onOpen = { nav.navigate(CategoryRoute(it.id)) }, onEdit = { nav.navigate(ManageCategoriesRoute) })
+                    androidx.compose.foundation.layout.Column {
+                        Box(Modifier.weight(1f)) {
+                            CategoriesScreen(koinViewModel(), onOpen = { nav.navigate(CategoryRoute(it.id)) }, onEdit = { nav.navigate(ManageCategoriesRoute) })
+                        }
+                        app.docvault.ui.ads.AdSlot()
+                    }
                 }
                 composable<CategoryRoute> { e ->
                     val key = CategoryKey(e.toRoute<CategoryRoute>().categoryId)
@@ -388,10 +393,16 @@ private fun DocumentsWithDetail(
         selectedId = selected,
         onCollapseToSingle = { id -> selected = null; nav.navigate(ViewerRoute(id)) },
         list = { twoPane ->
-            list(
-                { t -> if (twoPane && t.range == null) selected = t.documentId else nav.navigate(t.route()) },
-                if (twoPane) selected else null,
-            )
+            // The banner (free accounts) sits under the list only, never under an open document.
+            androidx.compose.foundation.layout.Column {
+                Box(Modifier.weight(1f)) {
+                    list(
+                        { t -> if (twoPane && t.range == null) selected = t.documentId else nav.navigate(t.route()) },
+                        if (twoPane) selected else null,
+                    )
+                }
+                app.docvault.ui.ads.AdSlot()
+            }
         },
         detail = { id, width ->
             androidx.compose.runtime.key(id) {

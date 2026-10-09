@@ -14,4 +14,6 @@ fun androidPlatformModule(context: Context) = module {
     single<app.docvault.data.offline.BackgroundUploader> { WorkManagerUploader(context.applicationContext) }
     single<FolderScanner> { AndroidFolderScanner(context.applicationContext) }
     single<app.docvault.data.device.DeviceScheduler> { AndroidDeviceScheduler(context.applicationContext) }
+    single<StoreBilling> { PlayStoreBilling(context.applicationContext) }
+    single<CrashReporting> { AndroidCrashReporting(context.applicationContext, get<app.docvault.di.AppConfig>().isDebug) }
 }

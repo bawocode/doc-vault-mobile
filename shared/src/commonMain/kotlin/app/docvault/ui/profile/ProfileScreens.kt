@@ -35,6 +35,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -179,7 +180,9 @@ fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit, onNotifications: 
     val state by vm.state.collectAsStateWithLifecycle()
     val deviceAuth = rememberDeviceAuth()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { vm.refresh() }
+    // Reloads the account when the plan changes (a purchase on this or another phone).
+    val plan by org.koin.compose.koinInject<app.docvault.data.billing.Premium>().plan.collectAsState(null)
+    LaunchedEffect(plan) { vm.refresh() }
     ProfileContent(
         state,
         lockAvailable = deviceAuth.available,
@@ -198,7 +201,9 @@ fun ProfileScreen(vm: ProfileViewModel, onPrivacy: () -> Unit, onNotifications: 
         onFolders = onFolders,
         onReminders = onReminders,
     ) {
+        PremiumSection()
         MobileDataRow()
+        AdsAndCrashRows()
         DiagnosticsRow()
         SignOutRow()
     }

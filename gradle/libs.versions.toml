@@ -32,6 +32,10 @@ androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", versi
 androidx-biometric = { module = "androidx.biometric:biometric", version = "1.1.0" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version = "34.4.0" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
+play-services-ads = { module = "com.google.android.gms:play-services-ads", version = "25.5.0" }
+google-ump = { module = "com.google.android.ump:user-messaging-platform", version = "4.0.0" }
+play-billing = { module = "com.android.billingclient:billing-ktx", version = "9.1.0" }
 androidx-credentials = { module = "androidx.credentials:credentials", version = "1.5.0" }
 androidx-credentials-play = { module = "androidx.credentials:credentials-play-services-auth", version = "1.5.0" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version = "1.1.1" }
@@ -86,3 +90,4 @@ sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 kotlinxSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 googleServices = { id = "com.google.gms.google-services", version = "4.4.4" }
+crashlytics = { id = "com.google.firebase.crashlytics", version = "3.0.8" }

@@ -85,21 +85,27 @@ fun SearchScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
-    SearchContent(
-        state = state,
-        categories = categories,
-        libraryCount = produceState(0) { value = vm.libraryCount() }.value,
-        onQuery = vm::onQuery,
-        onOpen = { target ->
-            vm.remember()
-            onOpen(target)
-        },
-        onCancel = onCancel,
-        onFilters = { filtersOpen = true },
-        onSubmit = vm::submit,
-        onAsk = onAsk,
-        onClearFilters = { vm.onFilters(SearchFilters()) },
-    )
+    Column {
+        Box(Modifier.weight(1f)) {
+            SearchContent(
+                state = state,
+                categories = categories,
+                libraryCount = produceState(0) { value = vm.libraryCount() }.value,
+                onQuery = vm::onQuery,
+                onOpen = { target ->
+                    vm.remember()
+                    onOpen(target)
+                },
+                onCancel = onCancel,
+                onFilters = { filtersOpen = true },
+                onSubmit = vm::submit,
+                onAsk = onAsk,
+                onClearFilters = { vm.onFilters(SearchFilters()) },
+            )
+        }
+        // Free accounts: a banner under the results (decision 2026-10-09).
+        app.docvault.ui.ads.AdSlot()
+    }
     if (filtersOpen) {
         FiltersSheet(state.filters, categories, onApply = { vm.onFilters(it); filtersOpen = false }, onDismiss = { filtersOpen = false })
     }

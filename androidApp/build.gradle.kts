@@ -7,7 +7,17 @@ plugins {
 
 // Push (Stage 9): FCM switches on only when you place your Firebase config at androidApp/google-services.json
 // (gitignored; never committed). Without it the app builds and runs with notifications off.
-if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+// Crash reports (Crashlytics) switch on the same way; debug builds never send them.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
+// AdMob: your app id and banner unit id from the AdMob console, as Gradle properties. Without them,
+// Google's published test ids are used (test ads only, nothing earned):
+//   -Pdocvault.admobAppId=ca-app-pub-…~…  -Pdocvault.admobBannerId=ca-app-pub-…/…
+val admobAppId = (project.findProperty("docvault.admobAppId") as String?) ?: "ca-app-pub-3940256099942544~3347511713"
+val admobBannerId = (project.findProperty("docvault.admobBannerId") as String?) ?: "ca-app-pub-3940256099942544/9214589741"
 
 dependencies {
     implementation(libs.androidx.core.splashscreen)
@@ -40,6 +50,8 @@ android {
         versionCode = 1
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes {

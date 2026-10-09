@@ -98,6 +98,56 @@
         ],
         "type": "object"
       },
+      "BillingConfigDto": {
+        "properties": {
+          "obfuscatedAccountId": {
+            "description": "Attach to the purchase (setObfuscatedAccountId) so it can't be claimed by another account",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "free",
+              "premium"
+            ],
+            "type": "string"
+          },
+          "premiumProductId": {
+            "description": "The Play product that removes ads",
+            "example": "premium_lifetime",
+            "type": "string"
+          }
+        },
+        "required": [
+          "premiumProductId",
+          "obfuscatedAccountId",
+          "plan"
+        ],
+        "type": "object"
+      },
+      "BillingStatusDto": {
+        "properties": {
+          "plan": {
+            "enum": [
+              "free",
+              "premium"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "description": "pending: paid by a slow method; premium arrives when it clears",
+            "enum": [
+              "purchased",
+              "pending"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "state"
+        ],
+        "type": "object"
+      },
       "BulkActionDto": {
         "properties": {
           "action": {
@@ -3670,6 +3720,23 @@
           "email"
         ],
         "type": "object"
+      },
+      "VerifyPlayPurchaseDto": {
+        "properties": {
+          "productId": {
+            "example": "premium_lifetime",
+            "type": "string"
+          },
+          "purchaseToken": {
+            "description": "Purchase.getPurchaseToken() from Play Billing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "purchaseToken"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -4219,6 +4286,68 @@
         },
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/billing/config": {
+      "get": {
+        "operationId": "BillingController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConfigDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/billing/google-play/verify": {
+      "post": {
+        "operationId": "BillingController_verify",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPlayPurchaseDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "billing"
         ]
       }
     },
