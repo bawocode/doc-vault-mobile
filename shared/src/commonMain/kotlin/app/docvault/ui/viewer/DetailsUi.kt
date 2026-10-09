@@ -28,7 +28,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import app.docvault.data.documents.DocumentDto
+import app.docvault.data.device.Reminders
+import app.docvault.data.intelligence.CompareDto
+import app.docvault.data.intelligence.EntityRefDto
 import app.docvault.data.intelligence.FactDto
+import app.docvault.platform.rememberShareFile
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import app.docvault.data.intelligence.IntelligenceApi
 import app.docvault.data.intelligence.IntelligenceDto
 import app.docvault.data.intelligence.UpdateFactRequest
@@ -70,10 +76,27 @@ internal fun detailSections(facts: List<FactDto>): List<DetailSection> {
  * dismissed; dismissed items are listed at the end and can be restored. Never advice.
  */
 @Composable
-fun DetailsContent(doc: DocumentDto, onOpenPassage: (Passage) -> Unit, onCopy: (String) -> Unit, inPanel: Boolean = false) {
+fun DetailsContent(
+    doc: DocumentDto,
+    onOpenPassage: (Passage) -> Unit,
+    onCopy: (String) -> Unit,
+    inPanel: Boolean = false,
+    /** "All documents" for a party: Search with its name. */
+    onSearch: ((String) -> Unit)? = null,
+    /** Opens another document (the previous version), at a passage when given. */
+    onOpenDocument: ((documentId: String, passage: Passage?) -> Unit)? = null,
+) {
     val c = DocVaultTheme.colors
     val api = koinInject<IntelligenceApi>()
+    val reminders = koinInject<Reminders>()
+    val shareFile = rememberShareFile()
     val scope = rememberCoroutineScope()
+    var compare by remember(doc.id) { mutableStateOf<CompareDto?>(null) }
+    var compareOpen by remember { mutableStateOf(false) }
+    var contactsFor by remember { mutableStateOf<EntityRefDto?>(null) }
+    var draftPurpose by remember { mutableStateOf<String?>(null) }
+    var remindFor by remember { mutableStateOf<FactDto?>(null) }
+    LaunchedEffect(doc.id, doc.updatedAt) { runCatching { api.compare(doc.id) }.onSuccess { compare = it } }
     var intel by remember(doc.id) { mutableStateOf<IntelligenceDto?>(null) }
     var failed by remember(doc.id) { mutableStateOf(false) }
     var showDismissed by remember(doc.id) { mutableStateOf(false) }
@@ -102,6 +125,11 @@ fun DetailsContent(doc: DocumentDto, onOpenPassage: (Passage) -> Unit, onCopy: (
             "Found in this document by AI · may contain errors · not legal, tax or financial advice. Tap an item to see the passage.",
             style = DocVaultTheme.type.meta, color = c.textSecondary,
         )
+        compare?.previous?.let { prev ->
+            TextButton(onClick = { compareOpen = true }) {
+                Text("Compare with the previous version (${prev.title.lineSequence().first().take(40)})", style = DocVaultTheme.type.label, color = c.brandPrimary)
+            }
+        }
         val i = intel
         when {
             i == null && failed -> Text("Details aren't available offline yet. Open this document online once to load them.", style = DocVaultTheme.type.bodySmall, color = c.textBody)
@@ -120,6 +148,22 @@ fun DetailsContent(doc: DocumentDto, onOpenPassage: (Passage) -> Unit, onCopy: (
                             onConfirm = { verdict(f, "confirmed"); Unit }.takeIf { f.status == "suggested" },
                             onDismiss = { verdict(f, "dismissed"); Unit },
                             onCopy = if (f.kind == "identifier" || f.kind == "place") ({ onCopy(f.valueText) }) else null,
+                            actions = actionsFor(f, i.docType, i.entities, today).filter { it !is DocAction.AllWith || onSearch != null },
+                            onAction = { a ->
+                                when (a) {
+                                    is DocAction.Remind -> remindFor = a.fact
+                                    is DocAction.AddToCalendar -> a.fact.valueDate?.let(Ymd::parse)?.let { d ->
+                                        val ics = icsFor(
+                                            uid = a.fact.id, title = "${doc.title.lineSequence().first().take(80)}: ${a.fact.label}", date = d,
+                                            description = "“${a.fact.quote}” (page ${a.fact.page})", stamp = icsStamp(),
+                                        )
+                                        shareFile(ics.encodeToByteArray(), "${a.fact.label.replace(' ', '-').lowercase()}.ics", "text/calendar")
+                                    }
+                                    is DocAction.FindContact -> contactsFor = a.entity
+                                    is DocAction.AllWith -> onSearch?.invoke("with ${a.name}")
+                                    is DocAction.DraftEmail -> draftPurpose = a.purpose
+                                }
+                            },
                         )
                     }
                 }
@@ -138,8 +182,40 @@ fun DetailsContent(doc: DocumentDto, onOpenPassage: (Passage) -> Unit, onCopy: (
             }
         }
     }
+    remindFor?.let { f ->
+        val date = f.valueDate?.let(Ymd::parse)
+        if (date == null) remindFor = null
+        else LeadTimeDialog(
+            app.docvault.platform.formatYmd(date),
+            options = leadTimeOptions(f.leadDays),
+            onPick = { days ->
+                scope.launch { reminders.add(doc.id, doc.title.lineSequence().first(), f.label.lowercase(), date, days, factId = f.id) }
+                remindFor = null
+            },
+            onDismiss = { remindFor = null },
+        )
+    }
+    contactsFor?.let { ContactsSheet(it, onCopy, onDismiss = { contactsFor = null }) }
+    draftPurpose?.let { DraftEmailSheet(doc.id, it, onDismiss = { draftPurpose = null }) }
+    val cmp = compare
+    if (compareOpen && cmp != null) {
+        CompareSheet(
+            cmp,
+            onOpenPassage = { compareOpen = false; onOpenPassage(it) },
+            onOpenPrevious = { f ->
+                compareOpen = false
+                cmp.previous?.let { p -> onOpenDocument?.invoke(p.id, f?.let { Passage(it.page, it.charStart, it.charEnd) }) }
+            },
+            onDismiss = { compareOpen = false },
+        )
+    }
 }
 
+/** UTC now as an iCalendar DTSTAMP ("20261009T101500Z"). */
+internal fun icsStamp(): String =
+    kotlin.time.Clock.System.now().toString().take(19).replace("-", "").replace(":", "") + "Z"
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailItem(
     f: FactDto,
@@ -148,6 +224,8 @@ private fun DetailItem(
     onConfirm: (() -> Unit)?,
     onDismiss: () -> Unit,
     onCopy: (() -> Unit)?,
+    actions: List<DocAction> = emptyList(),
+    onAction: (DocAction) -> Unit = {},
 ) {
     val c = DocVaultTheme.colors
     val date = f.valueDate?.let(Ymd::parse)
@@ -168,6 +246,11 @@ private fun DetailItem(
             if (date != null) Text(countdown(today, date), style = DocVaultTheme.type.meta, color = if (date < today) c.textSecondary else c.brandPrimary)
             Text("“${f.quote}”", style = DocVaultTheme.type.meta, color = c.textSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
+        if (actions.isNotEmpty()) {
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1)) {
+                actions.forEach { a -> TextButton(onClick = { onAction(a) }) { Text(a.label, style = DocVaultTheme.type.label, color = c.brandPrimary) } }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = DvSpace.s1), verticalAlignment = Alignment.CenterVertically) {
             when {
                 f.status == "confirmed" || f.status == "edited" ->
@@ -184,6 +267,13 @@ private fun DetailItem(
 
 /** Phones: Details as a sheet. */
 @Composable
-fun DetailsSheet(doc: DocumentDto, onOpenPassage: (Passage) -> Unit, onCopy: (String) -> Unit, onDismiss: () -> Unit) {
-    DvSheet(onDismiss) { DetailsContent(doc, onOpenPassage, onCopy) }
+fun DetailsSheet(
+    doc: DocumentDto,
+    onOpenPassage: (Passage) -> Unit,
+    onCopy: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSearch: ((String) -> Unit)? = null,
+    onOpenDocument: ((String, Passage?) -> Unit)? = null,
+) {
+    DvSheet(onDismiss) { DetailsContent(doc, onOpenPassage, onCopy, onSearch = onSearch, onOpenDocument = onOpenDocument) }
 }

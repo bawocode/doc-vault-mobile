@@ -322,6 +322,74 @@
         ],
         "type": "object"
       },
+      "CompareDto": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentRefDto"
+          },
+          "previous": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentRefDto"
+              }
+            ],
+            "description": "Same type, same counterparty, older; null when there is none",
+            "nullable": true,
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CompareRowDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "previous",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "CompareRowDto": {
+        "properties": {
+          "after": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "before": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "before",
+          "after",
+          "changed"
+        ],
+        "type": "object"
+      },
       "CompleteUploadResponseDto": {
         "properties": {
           "document": {
@@ -330,6 +398,72 @@
         },
         "required": [
           "document"
+        ],
+        "type": "object"
+      },
+      "ContactDto": {
+        "properties": {
+          "charEnd": {
+            "type": "number"
+          },
+          "charStart": {
+            "type": "number"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "documentTitle": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "email",
+              "phone",
+              "address"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "quote": {
+            "description": "The text around it",
+            "type": "string"
+          },
+          "value": {
+            "example": "lettings@brightway.example",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "documentId",
+          "documentTitle",
+          "page",
+          "charStart",
+          "charEnd",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "ContactListDto": {
+        "properties": {
+          "entityName": {
+            "type": "string"
+          },
+          "items": {
+            "description": "Closest to the name first",
+            "items": {
+              "$ref": "#/components/schemas/ContactDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entityName",
+          "items"
         ],
         "type": "object"
       },
@@ -1066,6 +1200,27 @@
         ],
         "type": "object"
       },
+      "DocumentRefDto": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "DocumentTagDto": {
         "properties": {
           "confirmed": {
@@ -1091,6 +1246,54 @@
           "name",
           "source",
           "confirmed"
+        ],
+        "type": "object"
+      },
+      "DraftEmailDto": {
+        "properties": {
+          "aiDraft": {
+            "description": "Always true: shown as \"AI draft · check before sending\"",
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "recipientName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to": {
+            "description": "The counterparty's email, if one was found",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body",
+          "to",
+          "recipientName",
+          "aiDraft"
+        ],
+        "type": "object"
+      },
+      "DraftEmailRequestDto": {
+        "properties": {
+          "purpose": {
+            "description": "renewal: ask to renew; notice: give notice to end; question: ask about the document",
+            "enum": [
+              "renewal",
+              "notice",
+              "question"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose"
         ],
         "type": "object"
       },
@@ -4579,6 +4782,86 @@
         ]
       }
     },
+    "/v1/documents/{id}/compare": {
+      "get": {
+        "operationId": "IntelligenceController_compare",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
+    "/v1/documents/{id}/draft-email": {
+      "post": {
+        "operationId": "IntelligenceController_draftEmail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftEmailRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftEmailDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
     "/v1/documents/{id}/file": {
       "get": {
         "operationId": "DocumentsController_file",
@@ -5078,6 +5361,41 @@
         ],
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/v1/entities/{id}/contacts": {
+      "get": {
+        "operationId": "IntelligenceController_contacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "intelligence"
         ]
       }
     },

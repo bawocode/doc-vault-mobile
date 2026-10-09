@@ -73,7 +73,15 @@ import kotlin.time.Duration.Companion.days
 
 /** Search (SCR-p13–17). The query and results survive opening a result and coming back (VIEW-4). */
 @Composable
-fun SearchScreen(vm: SearchViewModel, onOpen: (ViewerTarget) -> Unit, onCancel: () -> Unit, onAsk: ((String) -> Unit)? = null) {
+fun SearchScreen(
+    vm: SearchViewModel,
+    onOpen: (ViewerTarget) -> Unit,
+    onCancel: () -> Unit,
+    onAsk: ((String) -> Unit)? = null,
+    /** Start with this query (once; coming back to the results keeps what the user typed since). */
+    initialQuery: String? = null,
+) {
+    LaunchedEffect(initialQuery) { if (!initialQuery.isNullOrBlank() && vm.state.value.query.isBlank()) vm.onQuery(initialQuery) }
     val state by vm.state.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }

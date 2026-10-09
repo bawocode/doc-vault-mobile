@@ -1,0 +1,35 @@
+{
+  "entityName": "Brightway Lettings Ltd",
+  "items": [
+    {
+      "kind": "email",
+      "value": "lettings@brightway.example",
+      "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+      "documentTitle": "Tenancy agreement",
+      "page": 2,
+      "charStart": 120,
+      "charEnd": 146,
+      "quote": "Brightway Lettings Ltd, Lettings team Email: lettings@brightway.example"
+    },
+    {
+      "kind": "phone",
+      "value": "020 7946 0000",
+      "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+      "documentTitle": "Tenancy agreement",
+      "page": 2,
+      "charStart": 152,
+      "charEnd": 165,
+      "quote": "Tel: 020 7946 0000"
+    },
+    {
+      "kind": "address",
+      "value": "Flat 4, 12 Albion Road, London",
+      "documentId": "0192a3b4-0000-7000-8000-0000000000d1",
+      "documentTitle": "Tenancy agreement",
+      "page": 1,
+      "charStart": 140,
+      "charEnd": 170,
+      "quote": "Property: Flat 4, 12 Albion Road, London"
+    }
+  ]
+}

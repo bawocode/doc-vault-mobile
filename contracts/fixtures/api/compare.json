@@ -1,0 +1,59 @@
+{
+  "document": {
+    "id": "0192a3b4-0000-7000-8000-0000000000d1",
+    "title": "Tenancy 2026",
+    "createdAt": "2026-10-08T10:00:00.000Z"
+  },
+  "previous": {
+    "id": "0192a3b4-0000-7000-8000-0000000000d2",
+    "title": "Tenancy 2025",
+    "createdAt": "2025-03-01T10:00:00.000Z"
+  },
+  "rows": [
+    {
+      "type": "rent",
+      "label": "Rent",
+      "before": {
+        "id": "0192f3a0-3333-7000-8000-0000000000b1",
+        "kind": "amount",
+        "type": "rent",
+        "label": "Rent",
+        "valueText": "£1,250.00",
+        "valueDate": null,
+        "valueNum": 1250,
+        "currency": "GBP",
+        "unit": null,
+        "quote": "The rent is £1,250.00 per month",
+        "page": 1,
+        "charStart": 242,
+        "charEnd": 273,
+        "confidence": 0.95,
+        "needsReview": false,
+        "status": "confirmed",
+        "leadDays": null,
+        "note": null
+      },
+      "after": {
+        "id": "0192f3a0-2222-7000-8000-00000000f002",
+        "kind": "amount",
+        "type": "rent",
+        "label": "Rent",
+        "valueText": "£1,250.00 per month",
+        "valueDate": null,
+        "valueNum": 1250,
+        "currency": "GBP",
+        "unit": null,
+        "quote": "The rent is £1,250.00 per month",
+        "page": 1,
+        "charStart": 242,
+        "charEnd": 273,
+        "confidence": 0.95,
+        "needsReview": false,
+        "status": "confirmed",
+        "leadDays": null,
+        "note": null
+      },
+      "changed": true
+    }
+  ]
+}

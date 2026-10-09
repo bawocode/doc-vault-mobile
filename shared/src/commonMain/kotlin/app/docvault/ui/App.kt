@@ -77,7 +77,8 @@ import kotlinx.coroutines.launch
 @Serializable data object CategoriesRoute
 @Serializable data object AskRoute
 @Serializable data object ProfileRoute
-@Serializable data object SearchRoute
+/** query: start with this search ("with Brightway" from Details). */
+@Serializable data class SearchRoute(val query: String? = null)
 @Serializable data class CategoryRoute(val categoryId: String? = null)
 @Serializable data object ManageCategoriesRoute
 @Serializable data object OfflineQueueRoute
@@ -232,7 +233,7 @@ private fun Shell() {
             NavHost(nav, startDestination = LibraryRoute, modifier = Modifier.weight(1f)) {
                 composable<LibraryRoute> {
                     DocumentsWithDetail(nav) { open, current ->
-                        LibraryScreen(onSearch = { nav.navigate(SearchRoute) }, onOpen = open, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) }, currentId = current)
+                        LibraryScreen(onSearch = { nav.navigate(SearchRoute()) }, onOpen = open, onQueue = { nav.navigate(OfflineQueueRoute) }, onNotes = { nav.navigate(NotesRoute) }, currentId = current)
                     }
                 }
                 composable<FavouritesRoute> {
@@ -241,12 +242,13 @@ private fun Shell() {
                 composable<OfflineQueueRoute> { ReadableWidth {
                     OfflineQueueScreen(koinViewModel(), onBack = { nav.popBackStack() })
                 } }
-                composable<SearchRoute> { ReadableWidth {
+                composable<SearchRoute> { e -> ReadableWidth {
                     // The ViewModel lives in this back-stack entry: back from a result restores query + rows (VIEW-4).
                     val askApi = koinInject<AskApi>()
                     val askScope = rememberCoroutineScope()
                     SearchScreen(
                         koinViewModel<SearchViewModel>(), onOpen = { nav.navigate(it.route()) }, onCancel = { nav.popBackStack() },
+                        initialQuery = e.toRoute<SearchRoute>().query,
                         // No detail answers the question: a normal Ask conversation with it.
                         onAsk = { q ->
                             askScope.launch { runCatching { askApi.createConversation(ScopeDto.All) }.onSuccess { conv -> nav.navigate(ConversationRoute(conv.id, q)) } }
@@ -258,6 +260,8 @@ private fun Shell() {
                     ViewerScreen(
                         koinViewModel<ViewerViewModel>(parameters = { parametersOf(target) }), onBack = { nav.popBackStack() },
                         onSimilar = { id, title -> nav.navigate(SimilarRoute(id, title)) },
+                        onSearch = { q -> nav.navigate(SearchRoute(q)) },
+                        onOpenDocument = { t -> nav.navigate(t.route()) },
                     )
                 }
                 composable<CategoriesRoute> {
@@ -269,7 +273,7 @@ private fun Shell() {
                 }
                 composable<ManageCategoriesRoute> { ReadableWidth { ManageCategoriesScreen(koinViewModel(), onDone = { nav.popBackStack() }) } }
                 composable<AskRoute> { ReadableWidth {
-                    AskHomeScreen(koinViewModel(), onOpenConversation = { nav.navigate(ConversationRoute(it.conversationId, it.question)) }, onSearch = { nav.navigate(SearchRoute) })
+                    AskHomeScreen(koinViewModel(), onOpenConversation = { nav.navigate(ConversationRoute(it.conversationId, it.question)) }, onSearch = { nav.navigate(SearchRoute()) })
                 } }
                 composable<ConversationRoute> { e -> ReadableWidth {
                     val route = e.toRoute<ConversationRoute>()
@@ -403,6 +407,8 @@ private fun DocumentsWithDetail(
                         onBack = { selected = null },
                         onSimilar = { i, t -> nav.navigate(SimilarRoute(i, t)) },
                         paneWidthDp = width,
+                        onSearch = { q -> nav.navigate(SearchRoute(q)) },
+                        onOpenDocument = { t -> nav.navigate(t.route()) },
                     )
                 }
             }

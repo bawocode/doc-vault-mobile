@@ -7,6 +7,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
+import io.ktor.client.request.post
 import kotlinx.serialization.Serializable
 
 /**
@@ -85,7 +86,44 @@ data class QueryPlanDto(
 @Serializable
 data class FactSearchResponseDto(val plan: QueryPlanDto, val items: List<FactHitDto> = emptyList(), val documentCount: Int = 0)
 
+/** Contact details found across the documents a party appears in (kind: email | phone | address). */
+@Serializable
+data class ContactDto(
+    val kind: String,
+    val value: String,
+    val documentId: String,
+    val documentTitle: String,
+    val page: Int,
+    val charStart: Int,
+    val charEnd: Int,
+    val quote: String,
+)
+
+@Serializable data class ContactListDto(val entityName: String, val items: List<ContactDto> = emptyList())
+
+@Serializable data class DocumentRefDto(val id: String, val title: String, val createdAt: String)
+@Serializable data class CompareRowDto(val type: String, val label: String, val before: FactDto? = null, val after: FactDto? = null, val changed: Boolean)
+
+/** This document against its previous version (same type, same counterparty, older). */
+@Serializable data class CompareDto(val document: DocumentRefDto, val previous: DocumentRefDto? = null, val rows: List<CompareRowDto> = emptyList())
+
+@Serializable data class DraftEmailRequest(val purpose: String)
+
+/** An AI draft, returned to the phone only: the user sends it (or not) from their mail app. */
+@Serializable
+data class DraftEmailDto(val subject: String, val body: String, val to: String? = null, val recipientName: String? = null, val aiDraft: Boolean = true)
+
 class IntelligenceApi(private val client: HttpClient) {
+    suspend fun contacts(entityId: String): ContactListDto =
+        apiCall { client.get("v1/entities/$entityId/contacts") }.bodyOrThrow()
+
+    suspend fun compare(documentId: String): CompareDto =
+        apiCall { client.get("v1/documents/$documentId/compare") }.bodyOrThrow()
+
+    /** purpose: renewal | notice | question. Takes up to a couple of minutes on the local model. */
+    suspend fun draftEmail(documentId: String, purpose: String): DraftEmailDto =
+        apiCall { client.post("v1/documents/$documentId/draft-email") { jsonBody(DraftEmailRequest(purpose)) } }.bodyOrThrow()
+
     /** "Find anything": answers and matches from extracted facts. [deep] lets the model read the query (slow). */
     suspend fun searchFacts(q: String, today: String, deep: Boolean = false): FactSearchResponseDto =
         apiCall {

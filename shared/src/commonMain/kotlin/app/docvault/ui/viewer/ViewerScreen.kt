@@ -121,6 +121,9 @@ fun ViewerScreen(
     onSimilar: ((documentId: String, title: String) -> Unit)? = null,
     /** The detail pane of a list-detail layout (tablets): the pane's width, not the window's, decides the side panel. */
     paneWidthDp: Float? = null,
+    /** Details actions: Search with a party's name; open another document (the previous version). */
+    onSearch: ((String) -> Unit)? = null,
+    onOpenDocument: ((ViewerTarget) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val find by vm.find.collectAsStateWithLifecycle()
@@ -238,6 +241,8 @@ fun ViewerScreen(
                             d, onOpenPassage = { passage = it; jumpTo = it.page },
                             onCopy = { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) },
                             inPanel = true,
+                            onSearch = onSearch,
+                            onOpenDocument = onOpenDocument?.let { open -> { id, p -> open(p.target(id)) } },
                         )
                     }
                 }
@@ -306,6 +311,8 @@ fun ViewerScreen(
             onOpenPassage = { passage = it; jumpTo = it.page; detailsOpen = false },
             onCopy = { t -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(t)) },
             onDismiss = { detailsOpen = false },
+            onSearch = onSearch?.let { go -> { q -> detailsOpen = false; go(q) } },
+            onOpenDocument = onOpenDocument?.let { open -> { id, p -> detailsOpen = false; open(p.target(id)) } },
         )
     }
     if (categoriseOpen && d != null && d.suggestion?.state == "pending") {
@@ -706,3 +713,7 @@ private fun LocalCopyStrip(uploaded: Boolean) {
         modifier = Modifier.fillMaxWidth().background(c.infoTint.background).padding(horizontal = DvSpace.pageInset, vertical = DvSpace.s2),
     )
 }
+
+/** A passage in another document as a viewer target ("Compare" → the previous version). */
+internal fun Passage?.target(documentId: String) =
+    ViewerTarget(documentId, page = this?.page ?: 1, range = this?.let { it.start until it.end })

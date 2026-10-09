@@ -1,0 +1,7 @@
+{
+  "subject": "Notice: Tenancy agreement",
+  "body": "Dear Brightway Lettings Ltd,\n\nI am writing to give notice that I intend to end the tenancy agreement, which ends on 28 February 2027.\n\nKind regards,\n[Your name]",
+  "to": "lettings@brightway.example",
+  "recipientName": "Brightway Lettings Ltd",
+  "aiDraft": true
+}

@@ -60,6 +60,8 @@ fun DvTextField(
     enabled: Boolean = true,
     /** Autofill hint: email for sign-in, one-time code for the emailed code (AUTH-1). */
     autofill: ContentType? = null,
+    /** False for longer text (an email body): wraps and grows. */
+    singleLine: Boolean = true,
 ) {
     val c = DocVaultTheme.colors
     var focused by remember { mutableStateOf(false) }
@@ -81,7 +83,8 @@ fun DvTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
-            singleLine = true,
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 6,
             textStyle = DocVaultTheme.type.body.copy(color = c.textPrimary),
             cursorBrush = SolidColor(c.brandPrimary),
             keyboardOptions = keyboardOptions,
@@ -105,8 +108,8 @@ fun DvTextField(
                         .heightIn(min = DvSize.control)
                         .background(c.bgSurface, RoundedCornerShape(DvRadius.md))
                         .border(if (focused || error != null) 2.dp else 1.dp, borderColor, RoundedCornerShape(DvRadius.md))
-                        .padding(horizontal = DvSpace.s4),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = DvSpace.s4, vertical = if (singleLine) 0.dp else DvSpace.s3),
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 ) { inner() }
             },
         )

@@ -40,5 +40,8 @@
   "highlight.json": "HighlightDto",
   "intelligence.json": "IntelligenceDto",
   "reminders.json": "ReminderListDto",
-  "fact-search.json": "FactSearchResponseDto"
+  "fact-search.json": "FactSearchResponseDto",
+  "contacts.json": "ContactListDto",
+  "compare.json": "CompareDto",
+  "draft-email.json": "DraftEmailDto"
 }
