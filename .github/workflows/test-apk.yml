@@ -1,0 +1,38 @@
+name: test-apk
+# A debug APK that talks to the free test server (backend docs/test-environment.md). Set the repository
+# variable TEST_API_URL (Settings → Secrets and variables → Actions → Variables), e.g.
+# https://api.1-2-3-4.sslip.io, then run this workflow or push to main. Download from the run's artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions: { contents: read }
+concurrency:
+  group: test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    env:
+      TEST_API_URL: ${{ vars.TEST_API_URL }}
+    steps:
+      - name: Not set up yet
+        if: env.TEST_API_URL == ''
+        run: echo "::notice::TEST_API_URL is not set; skipping."
+      - uses: actions/checkout@v7
+        if: env.TEST_API_URL != ''
+      - uses: actions/setup-java@v6
+        if: env.TEST_API_URL != ''
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+        if: env.TEST_API_URL != ''
+      - name: Assemble the test APK
+        if: env.TEST_API_URL != ''
+        run: ./gradlew :androidApp:assembleDebug -Pdocvault.apiBaseUrl="$TEST_API_URL" --console=plain
+      - uses: actions/upload-artifact@v7
+        if: env.TEST_API_URL != ''
+        with:
+          name: docvault-test-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+          retention-days: 14
