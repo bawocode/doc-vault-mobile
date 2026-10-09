@@ -27,3 +27,7 @@ actual fun rememberShareFile(): (ByteArray, String, String) -> Unit = remember {
         vc?.presentViewController(UIActivityViewController(listOf(url), null), animated = true, completion = null)
     }
 }
+
+/** iOS: the share sheet offers "Add to Calendar" for an .ics. */
+@Composable
+actual fun rememberOpenFile(): (ByteArray, String, String) -> Unit = rememberShareFile()

@@ -22,3 +22,24 @@ actual fun rememberShareFile(): (ByteArray, String, String) -> Unit {
         }
     }
 }
+
+@Composable
+actual fun rememberOpenFile(): (ByteArray, String, String) -> Unit {
+    val context = LocalContext.current
+    val share = rememberShareFile()
+    return remember(context) {
+        { bytes, filename, mime ->
+            val dir = File(context.cacheDir, "open").apply { deleteRecursively(); mkdirs() }
+            val file = File(dir, filename.replace('/', '_'))
+            file.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(view)
+            } catch (e: android.content.ActivityNotFoundException) {
+                share(bytes, filename, mime) // no app opens it: let the user pick one
+            }
+        }
+    }
+}

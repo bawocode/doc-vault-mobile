@@ -2,4 +2,5 @@
 <!-- Files the app shares with other apps: report PDFs written to cache/share (Stage 10). -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="open" path="open/" />
 </paths>

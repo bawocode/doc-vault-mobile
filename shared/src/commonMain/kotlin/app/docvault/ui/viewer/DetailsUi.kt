@@ -32,7 +32,7 @@ import app.docvault.data.device.Reminders
 import app.docvault.data.intelligence.CompareDto
 import app.docvault.data.intelligence.EntityRefDto
 import app.docvault.data.intelligence.FactDto
-import app.docvault.platform.rememberShareFile
+import app.docvault.platform.rememberOpenFile
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import app.docvault.data.intelligence.IntelligenceApi
@@ -89,7 +89,7 @@ fun DetailsContent(
     val c = DocVaultTheme.colors
     val api = koinInject<IntelligenceApi>()
     val reminders = koinInject<Reminders>()
-    val shareFile = rememberShareFile()
+    val openFile = rememberOpenFile()
     val scope = rememberCoroutineScope()
     var compare by remember(doc.id) { mutableStateOf<CompareDto?>(null) }
     var compareOpen by remember { mutableStateOf(false) }
@@ -157,7 +157,7 @@ fun DetailsContent(
                                             uid = a.fact.id, title = "${doc.title.lineSequence().first().take(80)}: ${a.fact.label}", date = d,
                                             description = "“${a.fact.quote}” (page ${a.fact.page})", stamp = icsStamp(),
                                         )
-                                        shareFile(ics.encodeToByteArray(), "${a.fact.label.replace(' ', '-').lowercase()}.ics", "text/calendar")
+                                        openFile(ics.encodeToByteArray(), "${a.fact.label.replace(' ', '-').lowercase()}.ics", "text/calendar")
                                     }
                                     is DocAction.FindContact -> contactsFor = a.entity
                                     is DocAction.AllWith -> onSearch?.invoke("with ${a.name}")
