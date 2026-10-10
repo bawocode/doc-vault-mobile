@@ -10,8 +10,9 @@ on:
     types: [labeled, synchronize]
     paths: ['androidApp/**', 'shared/**', 'iosApp/**', 'gradle/**', '*.kts', 'contracts/**', '.github/workflows/ios.yml']
 permissions: { contents: read }
-concurrency: { group: ios-${{ github.ref }}, cancel-in-progress: true }
-
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build-and-launch:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios')

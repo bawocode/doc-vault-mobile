@@ -5,8 +5,9 @@ on:
   pull_request:
     paths: ['androidApp/**', 'shared/**', 'iosApp/**', 'gradle/**', '*.kts', 'contracts/**', '.github/workflows/android.yml']
 permissions: { contents: read }
-concurrency: { group: android-${{ github.ref }}, cancel-in-progress: true }
-
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
